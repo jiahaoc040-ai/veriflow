@@ -26,7 +26,8 @@
     "impostor": "tsx src/demo-impostor.ts",
     "check-call": "tsx src/check-call.ts",
     "guard": "tsx src/guard-cli.ts",
-    "escrow": "tsx src/escrow.ts"
+    "escrow": "tsx src/escrow.ts",
+    "fund": "tsx src/fund.ts"
   },
   "dependencies": {
     "@concordium/web-sdk": "^12.0.2",
