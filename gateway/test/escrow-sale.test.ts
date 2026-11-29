@@ -8,6 +8,7 @@ import type { EscrowRecord } from "../src/escrow.ts";
 
 const SELLER = "3WSAJwTZqVRypnGMkUjW28QDES8h1FUBoCwrzQ1rdN35NGavf8";
 const BUYER = "4Vf4buyer000000000000000000000000000000000000000000".slice(0, 50);
+const VAA = "70df5beb" + "0".repeat(56);
 const OTHER = "4Hgaother000000000000000000000000000000000000000000".slice(0, 50);
 
 function setup(o: { eligible?: boolean; t0?: number } = {}) {
@@ -24,7 +25,8 @@ function setup(o: { eligible?: boolean; t0?: number } = {}) {
     readEscrow: async (id) => escrows.get(id) ?? null,
     serveSignal: async (asset) => { served++; return { status: 200, body: { signal: { asset, regime: "RISK_ON" }, commitment: "c0ffee" } }; },
     isAccount: (a) => a.length === 50,
-    checkBuyer: async () => (o.eligible === false ? { ok: false, reason: "buyer_proof_required", message: "verify first" } : { ok: true }),
+    checkBuyer: async () => (o.eligible === false ? { ok: false, reason: "buyer_proof_required", message: "verify first" } : { ok: true, proofRef: VAA }),
+    proofOf: () => VAA,
     now: () => t,
   });
   const put = (id: bigint, e: Partial<EscrowRecord> & { memo: string }) =>
@@ -115,4 +117,17 @@ test("paid after the quote expired, or collected after the window: refused", asy
   s2.put(10n, { memo: q2.memo });
   s2.advance(25 * 3600_000);
   assert.equal((await s2.sale.deliver("BTC", "10", q2.claim_token)).body.error, "delivery_window_over");
+});
+
+test("the memo names the buyer's proof record, and the delivered payment links it", async () => {
+  const s = setup();
+  const q = await quoted(s);
+  assert.match(q.memo, /:70df5beb00000000$/);
+  assert.ok(Buffer.byteLength(`vf1:ABCDEFGHIJ:${"z".repeat(7)}:${"f".repeat(8)}:${"a".repeat(16)}`) <= 64);
+  assert.equal(q.buyer_proof?.audit_record_tx, VAA);
+  s.put(11n, { memo: q.memo });
+  const d = await s.sale.deliver("BTC", "11", q.claim_token);
+  assert.equal(d.status, 200);
+  assert.equal((d.body.payment as any).buyer_proof_in_memo, "70df5beb00000000");
+  assert.equal((d.body.payment as any).buyer_proof_record, `https://x/transaction/${VAA}`);
 });

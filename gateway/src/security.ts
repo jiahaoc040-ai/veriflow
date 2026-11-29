@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 /**
  * Protections for public deployment
  * ----------------
@@ -53,6 +54,19 @@ export class RateLimiter {
 }
 
 /** The rate-limit key for a client address: IPv4 as is, IPv6 by its /64 (one household or server usually owns a whole /64) */
+/**
+ * The visitor's IP. Behind Render, requests pass Cloudflare and then Render's proxy, so X-Forwarded-For's last hop is not
+ * the visitor and different visitors shared one per-IP allowance. Cloudflare sets CF-Connecting-IP itself (it replaces any
+ * value a client sends), so when CLIENT_IP_HEADER names it, that header is the visitor. Unset: Express's req.ip.
+ */
+export function visitorIp(req: { ip?: string; get(name: string): string | undefined }, header = process.env.CLIENT_IP_HEADER?.trim()): string | undefined {
+  if (header) {
+    const v = req.get(header)?.trim();
+    if (v && isIP(v)) return v;
+  }
+  return req.ip;
+}
+
 export function clientKey(ip: string | undefined): string {
   if (!ip) return "unknown";
   const v4 = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);

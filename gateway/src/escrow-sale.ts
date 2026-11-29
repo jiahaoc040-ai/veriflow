@@ -27,7 +27,8 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { RateLimiter } from "./security.js";
 import type { EscrowRecord } from "./escrow.js";
 
-export type SaleBuyerCheck = (account: string) => Promise<{ ok: true; eligibility?: unknown } | { ok: false; reason: string; message: string }>;
+/** ok: the buyer's stored proof passed the re-check; proofRef is its audit record (VAA) transaction, which goes into the memo */
+export type SaleBuyerCheck = (account: string) => Promise<{ ok: true; proofRef?: string } | { ok: false; reason: string; message: string }>;
 
 export type EscrowSaleOptions = {
   contract: string;
@@ -42,6 +43,8 @@ export type EscrowSaleOptions = {
   serveSignal: (asset: string) => Promise<{ status: number; body: Record<string, unknown> }>;
   isAccount: (s: string) => boolean;
   checkBuyer?: SaleBuyerCheck;
+  /** The buyer's current audit record (VAA) transaction, to link the one named in the memo at delivery */
+  proofOf?: (account: string) => string | undefined;
   quoteTtlMs?: number;
   deliverWindowMs?: number;
   now?: () => number;
@@ -58,12 +61,14 @@ export type Quote = {
   memo: string;
   claim_token: string;
   pay_before: string;
+  buyer_proof?: { audit_record_tx: string; in_memo: string };
   pay_to_recorded_by_contract: string;
   steps: string[];
 };
 
 const ASSET = /^[A-Z]{2,10}$/;
-const MEMO = /^vf1:([A-Z]{2,10}):([0-9a-z]{1,10}):([0-9a-f]{12})$/;
+// vf1:<asset>:<pay before, base 36 seconds>:<random>[:<first 16 hex of the buyer's audit record (VAA) tx>]; at most 64 bytes
+const MEMO = /^vf1:([A-Z]{2,10}):([0-9a-z]{1,10}):([0-9a-f]{8,12})(?::([0-9a-f]{16}))?$/;
 
 export function escrowSale(o: EscrowSaleOptions) {
   const now = o.now ?? Date.now;
@@ -79,12 +84,15 @@ export function escrowSale(o: EscrowSaleOptions) {
     const asset = assetIn.toUpperCase();
     if (!ASSET.test(asset)) return { ok: false, status: 400, error: "bad_asset", message: "asset: 2–10 letters, e.g. BTC" };
     if (!o.isAccount(buyer)) return { ok: false, status: 400, error: "bad_buyer", message: "buyer: the Concordium account that will pay into the escrow" };
+    let proofRef: string | undefined;
     if (o.checkBuyer) {
       const c = await o.checkBuyer(buyer);
       if (!c.ok) return { ok: false, status: 403, error: c.reason, message: c.message };
+      proofRef = c.proofRef && /^[0-9a-f]{64}$/.test(c.proofRef) ? c.proofRef : undefined;
     }
     const payBefore = now() + ttl;
-    const memo = `vf1:${asset}:${Math.floor(payBefore / 1000).toString(36)}:${randomBytes(6).toString("hex")}`;
+    // The memo carries the buyer's proof record, so the payment transaction itself names the zero-knowledge check it relied on
+    const memo = `vf1:${asset}:${Math.floor(payBefore / 1000).toString(36)}:${randomBytes(4).toString("hex")}${proofRef ? `:${proofRef.slice(0, 16)}` : ""}`;
     return {
       ok: true,
       quote: {
@@ -96,6 +104,7 @@ export function escrowSale(o: EscrowSaleOptions) {
         memo,
         claim_token: claimOf(memo, buyer),
         pay_before: new Date(payBefore).toISOString(),
+        ...(proofRef ? { buyer_proof: { audit_record_tx: proofRef, in_memo: proofRef.slice(0, 16) } } : {}),
         pay_to_recorded_by_contract: "the agentWallet CIS-8004 names for this token id when you pay; this server does not choose it",
         steps: [
           `pay: call ${o.contract} pay(token_id, minutes, memo) from ${buyer} with ${Number(o.priceMicroCcd) / 1e6} CCD attached, before pay_before`,
@@ -130,6 +139,8 @@ export function escrowSale(o: EscrowSaleOptions) {
 
     const s = await o.serveSignal(asset);
     if (s.status !== 200) return s;
+    const ref = m[4];
+    const current = ref ? o.proofOf?.(e.buyer) : undefined;
     return {
       status: 200,
       body: {
@@ -146,6 +157,13 @@ export function escrowSale(o: EscrowSaleOptions) {
           paid_to: e.paidTo,
           checked: "read back from the escrow contract before delivery: paid for this agent with this quote's memo by the quoted buyer, the wallet the registry named at payment, and paid out to it after the contract read the registry again",
           contract_page: `${o.explorer}/contract/${o.contract.replace(/[<>]/g, "").replace(",", "/")}`,
+          ...(ref
+            ? {
+                buyer_proof_in_memo: ref,
+                buyer_proof_record: current && current.startsWith(ref) ? `${o.explorer}/transaction/${current}` : null,
+                buyer_proof_note: "the pay transaction's memo names the buyer's zero-knowledge proof record (audit anchor, VAA) that was re-checked when the quote was issued",
+              }
+            : {}),
         },
       },
     };

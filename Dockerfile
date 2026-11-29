@@ -26,6 +26,7 @@ ENV PORT=7860 \
     BINANCE_PUBLIC_API=https://data-api.binance.vision/api/v3 \
     PYTHONUNBUFFERED=1 \
     TRUST_PROXY=1 \
+    CLIENT_IP_HEADER=cf-connecting-ip \
     DAILY_SIGNALS=on
 
 EXPOSE 7860

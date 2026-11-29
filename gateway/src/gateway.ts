@@ -37,7 +37,7 @@ import { createAnchorer } from "./anchor.js";
 import { startDailySignals } from "./daily.js";
 import { mountRemoteMcp } from "./mcp-http.js";
 import { mountA2A } from "./a2a.js";
-import { RateLimiter, clientKey, inlineScriptHashes, isSelfCall, publicMessage, rateLimit, scrubDetail, securityHeaders, trustProxySetting } from "./security.js";
+import { RateLimiter, clientKey, inlineScriptHashes, isSelfCall, publicMessage, rateLimit, scrubDetail, securityHeaders, trustProxySetting, visitorIp } from "./security.js";
 import { demoBuyRouter, demoDisabledRouter, postgresCounter } from "./demo-buy.js";
 import { escrowChain, escrowDemoDisabledRouter, escrowDemoRouter } from "./demo-escrow.js";
 import { EXPECTED_MODULE as ESCROW_MODULE, escrowRead, type EscrowRecord } from "./escrow.js";
@@ -292,7 +292,7 @@ const trustProxy = trustProxySetting(process.env.TRUST_PROXY);
 if (trustProxy !== undefined) app.set("trust proxy", trustProxy);
 // Site-wide limit (per IP per minute); individual routes have stricter limits (e.g. /eligibility/challenge, which spends CCD)
 // The gateway's own MCP/A2A tools call its routes over localhost: those calls are limited where they enter (/mcp, /a2a), not here
-app.use(baselineLimit({ windowMs: 60_000, limit: Number(env("REQUESTS_PER_MIN", "300")), standardHeaders: "draft-8", legacyHeaders: false, skip: (req) => isSelfCall(req) }));
+app.use(baselineLimit({ windowMs: 60_000, limit: Number(env("REQUESTS_PER_MIN", "300")), standardHeaders: "draft-8", legacyHeaders: false, skip: (req) => isSelfCall(req), keyGenerator: (req) => clientKey(visitorIp(req)) }));
 // sendFile sets Cache-Control: public, max-age=0 by default, which would override the no-store security header
 const NO_CACHE_FILE = { cacheControl: false, lastModified: false } as const;
 const pages = [new URL("../public/index.html", import.meta.url).pathname, new URL("../public/verify.html", import.meta.url).pathname];
@@ -302,7 +302,7 @@ app.use(express.json({ limit: "256kb" }));
 // Rate limits: each challenge spends CCD on-chain, so it is the strictest; the site-wide cap cannot be bypassed by switching IPs
 const MIN = 60_000;
 // Per-visitor key: IPv6 by /64; the process calling itself is not a visitor
-const ip = (req: express.Request) => (isSelfCall(req) ? undefined : clientKey(req.ip));
+const ip = (req: express.Request) => (isSelfCall(req) ? undefined : clientKey(visitorIp(req)));
 const validAccount = (req: express.Request) => {
   const a = String(req.body?.account ?? "");
   // A real address (checksum included), so made-up strings cannot use up the per-account or site-wide quota
@@ -596,7 +596,7 @@ app.use(
         counter: demoCounter,
         dailyLimit: Number(env("DEMO_DAILY_LIMIT", "20")),
         perIpPerHour: Number(env("DEMO_PER_IP_PER_HOUR", "3")),
-        ipOf: (q) => clientKey(q.ip),
+        ipOf: (q) => clientKey(visitorIp(q)),
         lock: demoLock,
         recheckOf: (tx) => recheckAnchors.get(tx) ?? null,
       })
@@ -631,10 +631,11 @@ const sale = ESCROW_ON
         isAccount: (a) => { try { return /^[1-9A-HJ-NP-Za-km-z]{50}$/.test(a) && !!AccountAddress.fromBase58(a); } catch { return false; } },
         checkBuyer: REQUIRE_ELIGIBILITY
           ? async (account) => {
-              try { await eligibility.recheck(account); return { ok: true }; }
+              try { const rec = await eligibility.recheck(account); return { ok: true, proofRef: rec.auditAnchorTx }; }
               catch (e) { return { ok: false, reason: "buyer_proof_required", message: `Prove eligibility first (nothing is revealed): ${PUBLIC_URL}/verify  (${publicMessage(e)})` }; }
             }
           : undefined,
+        proofOf: (account) => eligibility.status(account)?.auditAnchorTx,
         ipOf: ip,
       });
     })()
@@ -650,7 +651,7 @@ app.use(
         counter: demoCounter,
         dailyLimit: Number(env("ESCROW_DEMO_DAILY_LIMIT", "10")),
         perIpPerHour: Number(env("ESCROW_DEMO_PER_IP_PER_HOUR", "2")),
-        ipOf: (q) => clientKey(q.ip),
+        ipOf: (q) => clientKey(visitorIp(q)),
       })
     : escrowDemoDisabledRouter(),
 );
@@ -734,7 +735,7 @@ async function runSellerCheck(url: string, init: RequestInit, network: "testnet"
 mountRemoteMcp(app, {
   selfUrl: SELF_URL,
   publicUrl: PUBLIC_URL,
-  clientOf: (q) => clientKey(q.ip),
+  clientOf: (q) => clientKey(visitorIp(q)),
   checkSeller: async (rawUrl, init, network, payNetwork, client) => {
     cardUrlAllowed(rawUrl);
     const u = new URL(rawUrl);

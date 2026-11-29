@@ -70,3 +70,11 @@ test("only the wallet page allows eval/WebAssembly (the wallet's injected SDK ne
   assert.doesNotMatch(home.headers.get("content-security-policy")!, /unsafe-eval/);
   assert.match(verify.headers.get("content-security-policy")!, /script-src 'self' 'sha256-x' 'unsafe-eval' 'wasm-unsafe-eval'/);
 });
+
+test("visitorIp: the edge's client-IP header when configured and valid, else req.ip", async () => {
+  const { visitorIp } = await import("../src/security.ts");
+  const req = (h: Record<string, string>, ip = "10.0.0.1") => ({ ip, get: (n: string) => h[n.toLowerCase()] });
+  assert.equal(visitorIp(req({ "cf-connecting-ip": "203.0.113.7" }), "cf-connecting-ip"), "203.0.113.7");
+  assert.equal(visitorIp(req({ "cf-connecting-ip": "not an ip" }), "cf-connecting-ip"), "10.0.0.1");
+  assert.equal(visitorIp(req({ "cf-connecting-ip": "203.0.113.7" }), ""), "10.0.0.1");
+});
