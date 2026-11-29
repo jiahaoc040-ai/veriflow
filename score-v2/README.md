@@ -1,6 +1,6 @@
 ## VeriFlow scoring rule v2 — contract `<13115,0>`
 
-Run 2026-11-29T07:58:44.648Z, valid until 2026-11-30T09:58:44.648Z.
+Run 2026-11-29T13:51:43.312Z, valid until 2026-11-30T15:51:43.312Z.
 
 **Rule anchor:** verified — the scripts run here are byte-identical to the rule registered on-chain before the first commit, and the contract is the named deployment
 
@@ -19,8 +19,8 @@ No failures.
 
 | day (close) | asset | commitment | committed at (UTC) | revealed |
 |---|---|---|---|---|
-| 2026-11-21 | BTC | `10cb3dc27d440d2e08278e7e454bd11abbb61ceffb91b34279ab28fd7d7a8eda` | 2026-11-22T08:03:30.623Z | not yet |
-| 2026-11-21 | ETH | `0a9dff9f8c505fee0197b9115d49e85da751b40c4eb90f1a6b5dbb4a851eca4e` | 2026-11-22T08:03:36.623Z | not yet |
+| 2026-11-21 | BTC | `10cb3dc27d440d2e08278e7e454bd11abbb61ceffb91b34279ab28fd7d7a8eda` | 2026-11-22T08:03:30.623Z | yes |
+| 2026-11-21 | ETH | `0a9dff9f8c505fee0197b9115d49e85da751b40c4eb90f1a6b5dbb4a851eca4e` | 2026-11-22T08:03:36.623Z | yes |
 | 2026-11-22 | BTC | `27c19a1e0626564c35b85da7e8f956c804e657ef77f2d0d0562708e5fac076a6` | 2026-11-23T02:29:16.623Z | not yet |
 | 2026-11-22 | ETH | `86e853ec79dc27f84edcaf494c90e5644023258c6c80a47c577469debeefe9e1` | 2026-11-23T02:29:22.623Z | not yet |
 | 2026-11-23 | BTC | `3b03a88f2557235e0967248cb6cb3844b619d45ffa7ec4bb7673625d79adaefe` | 2026-11-24T00:50:05.593Z | not yet |
@@ -34,4 +34,4 @@ No failures.
 | 2026-11-27 | BTC | `9ca2fd06ec6a9124297575d1cb1ff1699951a9df07a70e0905fdd37645b00d27` | 2026-11-28T00:14:31.830Z | not yet |
 | 2026-11-27 | ETH | `14779cf4db406be9c73770bfd73251385a9e2269e3de57ba4d2b4beebf319c85` | 2026-11-28T00:14:39.830Z | not yet |
 
-Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/46240399361 · code at commit cbd59a88545ea392a6436e20ca6d9cfb0ac5e756
+Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/46269666898 · code at commit 1e9b416e8721ac7a1998c069b12181e12b794486
