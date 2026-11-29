@@ -22,6 +22,7 @@ import { BlockHash } from "@concordium/web-sdk";
 import express from "express";
 import { rateLimit as baselineLimit } from "express-rate-limit";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
+import { decodePaymentSignatureHeader } from "@x402/core/http";
 import { AfterSettleAbortError, HTTPFacilitatorClient } from "@x402/core/server";
 import { AccountAddress } from "@concordium/web-sdk";
 import { memoryLedger, postgresLedger, singleFlight } from "./once.js";
@@ -328,6 +329,20 @@ const buyerExtra = {
   buyerAgentPolicy: BUYER_AGENT_POLICY,
 };
 
+// A paid route that answers with an error is not settled, so its payment's in-flight hold would only expire after 5 minutes:
+// the buyer's retry (same nonce, since nothing was sent) would get "payment_in_flight". Release it when the answer is an error
+app.use("/signal", (req, res, next) => {
+  const h = req.get("payment-signature") ?? req.get("x-payment");
+  if (h) res.on("finish", () => {
+    // 402 is excluded: it is also the answer to a duplicate of a payment still in flight, whose hold must stay
+    if (res.statusCode < 400 || res.statusCode === 402) return;
+    try {
+      const key = paymentKeyOf(decodePaymentSignatureHeader(h).payload);
+      if (key) paymentsInFlight.release(key);
+    } catch { /* not a payment we hold */ }
+  });
+  next();
+});
 app.use(
   paymentMiddleware(
     {
