@@ -51,12 +51,17 @@ export async function runDailyV2(d: DailyV2Deps) {
   const out: { reveals: string[]; commits: string[]; skipped: string[]; errors: string[] } = { reveals: [], commits: [], skipped: [], errors: [] };
 
   // 1. Reveal what is due
-  for (const r of await d.db.v2Rows()) {
-    if (!r.anchor_tx) continue;
+  const rows = await d.db.v2Rows();
+  for (const r of rows) {
+    // Rows a week or more old that are not revealed are reported with the reason, so a silent skip cannot hide a missed reveal
+    const old = d.now >= Date.parse(`${r.as_of}T00:00:00Z`) + HORIZON_MS + DAY;
+    if (!r.anchor_tx) { if (old) out.skipped.push(`reveal ${r.asset} ${r.as_of}: no anchor_tx in the database`); continue; }
     try {
       const s = await d.slot(r.asset, r.as_of);
-      if (!s || s.commitment !== r.commitment || s.reveal) continue;
-      if (d.now < Date.parse(s.committed_at) + HORIZON_MS + 60_000) continue;
+      if (!s) { if (old) out.skipped.push(`reveal ${r.asset} ${r.as_of}: no slot on-chain`); continue; }
+      if (s.reveal) continue;
+      if (s.commitment !== r.commitment) { out.skipped.push(`reveal ${r.asset} ${r.as_of}: on-chain commitment ${s.commitment.slice(0, 12)}… differs from the database's ${r.commitment.slice(0, 12)}…`); continue; }
+      if (d.now < Date.parse(s.committed_at) + HORIZON_MS + 60_000) { if (old) out.skipped.push(`reveal ${r.asset} ${r.as_of}: due at ${new Date(Date.parse(s.committed_at) + HORIZON_MS + 60_000).toISOString()}`); continue; }
       const tx = await d.reveal(r.canonical);
       out.reveals.push(`${r.asset} ${r.as_of} ${tx}`);
       log(`revealed ${r.asset} ${r.as_of} → ${tx}`);
