@@ -322,7 +322,9 @@ const limitRead = rateLimit([{ limiter: new RateLimiter(120, MIN), key: ip, what
 // Tell buyer agents before they pay that they must prove eligibility first (format follows the buyerProof proposal in x402 issue #4182)
 const PAYMENT_TIMEOUT_S = Number(process.env.PAYMENT_TIMEOUT_S ?? 240);
 const buyerExtra = {
-  buyerProof: ["adult", "region"],
+  // Only shared fact names here (x402 Doctor's review, issue #21): a facilitator that enforces extra.buyerProof knows "adult";
+  // our residence rule (not CU, IR, KP, SY, US) is stated in buyerProofPolicy and checked by this seller itself
+  buyerProof: ["adult"],
   buyerProofPolicy: eligibility.describe(),
   buyerProofUrl: `${PUBLIC_URL}/verify`,
   // A buyer agent can name its CIS-8004 token id in this header; the seller checks from a node that the paying account is its agentWallet
@@ -344,6 +346,20 @@ app.use("/signal", (req, res, next) => {
       if (key) paymentsInFlight.release(key);
     } catch { /* not a payment we hold */ }
   });
+  next();
+});
+// Some x402 clients read accepts[] from the 402 body, not only from the PAYMENT-REQUIRED header (x402 Doctor's review,
+// issue #21): put the decoded challenge into the JSON body too
+app.use("/signal", (req, res, next) => {
+  if (req.method !== "GET") return next();
+  const json = res.json.bind(res);
+  res.json = (body: unknown) => {
+    const h = res.statusCode === 402 ? res.getHeader("payment-required") : undefined;
+    if (typeof h === "string" && body && typeof body === "object" && !("accepts" in body)) {
+      try { return json({ ...(JSON.parse(Buffer.from(h, "base64").toString("utf8")) as object), ...(body as object) }); } catch { /* not a challenge we can read */ }
+    }
+    return json(body);
+  };
   next();
 });
 app.use(
@@ -383,7 +399,7 @@ app.use(
         // Names the agent being paid (CIS-8004 registry and token id). No wallet here: the buyer reads agentWallet from the chain and compares it with payTo
         extensions: {
           // The same requirement as extra.buyerProof, as one entry covering every accepts entry (the shape x402 #4182 is moving to)
-          ...buyerProofExtension({ facts: buyerExtra.buyerProof, policy: buyerExtra.buyerProofPolicy, verifyUrl: buyerExtra.buyerProofUrl, network: NETWORK }),
+          ...buyerProofExtension({ facts: ["adult", "residence"], policy: buyerExtra.buyerProofPolicy, verifyUrl: buyerExtra.buyerProofUrl, network: NETWORK }),
           [AGENT_EXTENSION]: {
             info: { network: NETWORK, registry: `${AGENT_REGISTRY.index}.${AGENT_REGISTRY.subindex}`, badge: AGENT_BADGE, tokenId: AGENT_TOKEN_ID },
             schema: {
