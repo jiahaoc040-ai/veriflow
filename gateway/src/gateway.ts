@@ -19,6 +19,7 @@ import { checkSellerAt, summarize } from "./guard.js";
 import { NET, checkGenesis } from "./network.js";
 import { createGrpc } from "./grpc.js";
 import { BlockHash } from "@concordium/web-sdk";
+import { createHmac } from "node:crypto";
 import express from "express";
 import { rateLimit as baselineLimit } from "express-rate-limit";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
@@ -333,7 +334,9 @@ const buyerExtra = {
 // the buyer's retry (same nonce, since nothing was sent) would get "payment_in_flight". Release it when the answer is an error
 app.use("/signal", (req, res, next) => {
   const h = req.get("payment-signature") ?? req.get("x-payment");
-  if (h) res.on("finish", () => {
+  // Only the paid route itself (GET /signal/<asset>): any other method or sub-path is not one x402 verified, so its
+  // answer must not release a hold a parallel, real request still owns
+  if (h && req.method === "GET" && /^\/[A-Za-z]{2,10}\/?$/.test(req.path)) res.on("finish", () => {
     // 402 is excluded: it is also the answer to a duplicate of a payment still in flight, whose hold must stay
     if (res.statusCode < 400 || res.statusCode === 402) return;
     try {
@@ -635,7 +638,9 @@ const sale = ESCROW_ON
         tokenId: BigInt(AGENT_TOKEN_ID),
         payTo: PAY_TO,
         priceMicroCcd: BigInt(PRICE_MICROCCD),
-        secret: process.env.ESCROW_SALE_SECRET ? Buffer.from(process.env.ESCROW_SALE_SECRET) : undefined,
+        // Stable across restarts (Render redeploys and sleeps), or every claim token issued before a restart would stop working.
+        // ESCROW_SALE_SECRET if set, otherwise derived from GATEWAY_SECRET, which the deployment already keeps fixed
+        secret: process.env.ESCROW_SALE_SECRET ? Buffer.from(process.env.ESCROW_SALE_SECRET) : createHmac("sha256", GATEWAY_SECRET).update("veriflow escrow-sale claim tokens v1").digest(),
         readEscrow: async (id) => (await reader()).read(id),
         serveSignal,
         isAccount: (a) => { try { return /^[1-9A-HJ-NP-Za-km-z]{50}$/.test(a) && !!AccountAddress.fromBase58(a); } catch { return false; } },
@@ -695,6 +700,9 @@ app.post("/eligibility/challenge", challengeFunds, limitChallenge, async (req, r
     console.log(`verification request anchored (VRA) ${r.requestAnchorTx}`);
     res.json(r);
   } catch (e) {
+    // Most failures come before anything is anchored (an unknown account): give the debited fee back, so refused
+    // requests cannot pause verification. The next balance read corrects any difference
+    if (operator.balance_ccd !== null) operator.balance_ccd += 6;
     console.error("challenge failed:", e);
     res.status(400).json({ error: publicMessage(e) });
   }

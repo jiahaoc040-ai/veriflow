@@ -27,7 +27,9 @@ export class RateLimiter {
     if (!h || h.resetAt <= t) {
       if (!h && this.hits.size >= this.maxKeys) {
         this.sweep(t);
-        if (this.hits.size >= this.maxKeys) return false;
+        // Still full of live keys (e.g. one client cycling IPv6 addresses): drop the oldest instead of refusing every new
+        // visitor. Map keeps insertion order, so the first key is the oldest
+        if (this.hits.size >= this.maxKeys) this.hits.delete(this.hits.keys().next().value as string);
       }
       this.hits.set(key, { count: 1, resetAt: t + this.windowMs });
       return true;

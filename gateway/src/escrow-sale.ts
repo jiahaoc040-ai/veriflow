@@ -77,7 +77,11 @@ export type Quote = {
 
 const ASSET = /^[A-Z]{2,10}$/;
 // vf1:<asset>:<pay before, base 36 seconds>:<random>[:<first 16 hex of the buyer's audit record (VAA) tx>]; at most 64 bytes
-const MEMO = /^vf1:([A-Z]{2,10}):([0-9a-z]{1,10}):([0-9a-f]{8,12})(?::([0-9a-f]{16}))?$/;
+// vf1:<asset>:<pay before>:<random>[:<as_of, YYYYMMDD>][:<proof record>]: the as_of binds the purchase to one day's call
+const MEMO = /^vf1:([A-Z]{2,10}):([0-9a-z]{1,10}):([0-9a-f]{8,12})(?::(\d{8}))?(?::([0-9a-f]{16}))?$/;
+const DAY_MS = 86_400_000;
+/** The call on sale at time t is for the previous UTC day's close (api.py _v2_signal) */
+const asOfAt = (t: number) => new Date(Math.floor(t / DAY_MS) * DAY_MS - DAY_MS).toISOString().slice(0, 10);
 
 export function escrowSale(o: EscrowSaleOptions) {
   const now = o.now ?? Date.now;
@@ -99,10 +103,14 @@ export function escrowSale(o: EscrowSaleOptions) {
       if (!c.ok) return { ok: false, status: 403, error: c.reason, message: c.message };
       proofRef = c.proofRef && /^[0-9a-f]{64}$/.test(c.proofRef) ? c.proofRef : undefined;
     }
-    const payBefore = now() + ttl;
-    // (the memo below is built from this time)
+    const t0 = now();
+    // The call changes at 00:00 UTC: no quote that could be paid and collected across that boundary
+    const untilMidnight = DAY_MS - (t0 % DAY_MS);
+    if (untilMidnight < ttl + 5 * 60_000) return { ok: false, status: 503, error: "day_rollover", message: `The call changes at 00:00 UTC; quotes resume then (in ${Math.ceil(untilMidnight / 60_000)} min).` };
+    const payBefore = t0 + ttl;
+    const asOf = asOfAt(t0);
     // The memo carries the buyer's proof record, so the payment transaction itself names the zero-knowledge check it relied on
-    const memo = `vf1:${asset}:${Math.floor(payBefore / 1000).toString(36)}:${randomBytes(4).toString("hex")}${proofRef ? `:${proofRef.slice(0, 16)}` : ""}`;
+    const memo = `vf1:${asset}:${Math.floor(payBefore / 1000).toString(36)}:${randomBytes(4).toString("hex")}:${asOf.replace(/-/g, "")}${proofRef ? `:${proofRef.slice(0, 16)}` : ""}`;
     let walletPart: Quote["wallet"];
     if (o.wallet && wantWallet) {
       const e = await o.wallet.energy(buyer, "pay", o.tokenId, minutes, memo, o.priceMicroCcd);
@@ -146,7 +154,9 @@ export function escrowSale(o: EscrowSaleOptions) {
     // One answer for every mismatch of memo, buyer and token, so the endpoint does not tell anyone which part was wrong
     if (!m || m[1] !== asset || !sameToken(claimOf(e.memo, e.buyer), claim)) return no(403, "not_your_purchase", "This escrow was not paid with a quote for this asset and claim token.");
     const payBefore = parseInt(m[2], 36) * 1000;
-    if (e.paidAt.getTime() > payBefore) return no(403, "quote_expired", "The escrow was paid after the quote expired. Refund it (it is still yours while held) or ask for a new quote.");
+    const late = e.paidAt.getTime() > payBefore;
+    // Late and still held: the buyer can refund. Late but already paid out to the seller: the seller was paid, so it delivers
+    if (late && e.state === "Held") return no(403, "quote_expired", "The escrow was paid after the quote expired. Refund it (it is still yours while held) or ask for a new quote.");
     if (now() > payBefore + window) return no(410, "delivery_window_over", `The window to collect this purchase (${window / 3600_000} h after the quote) has closed.`);
     if (e.tokenId !== o.tokenId.toString() || e.walletAtPay !== o.payTo || e.amountMicroCcd < o.priceMicroCcd) {
       return no(403, "wrong_payment", `The escrow must be for agent #${o.tokenId}, record ${o.payTo} as its wallet, and hold at least ${Number(o.priceMicroCcd) / 1e6} CCD.`);
@@ -157,7 +167,11 @@ export function escrowSale(o: EscrowSaleOptions) {
 
     const s = await o.serveSignal(asset);
     if (s.status !== 200) return s;
-    const ref = m[4];
+    // One payment, one day's call: the one on sale when the quote was issued
+    const boughtAsOf = m[4] ? `${m[4].slice(0, 4)}-${m[4].slice(4, 6)}-${m[4].slice(6, 8)}` : undefined;
+    const servedAsOf = (s.body.signal as { as_of?: string } | undefined)?.as_of;
+    if (boughtAsOf && servedAsOf !== boughtAsOf) return no(410, "call_replaced", `This purchase was for the call as of ${boughtAsOf}; the call on sale is now ${servedAsOf ?? "a newer one"}. Collect within the same UTC day.`);
+    const ref = m[5];
     const current = ref ? o.proofOf?.(e.buyer) : undefined;
     return {
       status: 200,
@@ -243,8 +257,11 @@ export function escrowSale(o: EscrowSaleOptions) {
         const id = await w.find(buyer, memo);
         if (id === null) return res.status(404).json({ error: "not_found_yet", message: "No escrow with this memo from this account yet (the pay may still be finalizing)." });
         const e = await o.readEscrow(id);
-        const rel = e?.state === "Held" ? await w.energy(buyer, "release", id, 0, "", 0n) : null;
-        res.json({ escrow_id: id.toString(), state: e?.state ?? null, release_energy: rel && rel.ok ? rel.energy.toString() : null, release_error: rel && !rel.ok ? rel.error : null });
+        // A pay made after the quote expired is not released by the page (the seller would not deliver): refund it instead
+        const mm = MEMO.exec(memo);
+        const late = e !== null && mm !== null && e.paidAt.getTime() > parseInt(mm[2], 36) * 1000;
+        const rel = e?.state === "Held" && !late ? await w.energy(buyer, "release", id, 0, "", 0n) : null;
+        res.json({ escrow_id: id.toString(), state: e?.state ?? null, late, release_energy: rel && rel.ok ? rel.energy.toString() : null, release_error: late ? "quote_expired" : rel && !rel.ok ? rel.error : null });
       } catch (e) {
         log(`escrow find failed: ${e instanceof Error ? e.message : e}`);
         res.status(502).json({ error: "find_failed", message: "Could not read the escrow contract right now; try again." });

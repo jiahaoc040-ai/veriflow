@@ -39,14 +39,15 @@ test("rate-limit keys: IPv6 by /64, mapped IPv4 as IPv4", () => {
   assert.equal(clientKey(undefined), "unknown");
 });
 
-test("rate limiter memory is bounded: new keys past the cap are refused, expired ones are swept", () => {
+test("rate limiter memory is bounded: past the cap the oldest key is dropped (new visitors are never refused), expired ones are swept", () => {
   let t = 0;
   const l = new RateLimiter(1, 1000, () => t, 3);
   assert.ok(l.take("a") && l.take("b") && l.take("c"));
-  assert.equal(l.take("d"), false);
+  assert.equal(l.take("d"), true);
   assert.equal(l.size, 3);
+  assert.equal(l.take("a"), true, "a was the oldest and was dropped");
   t = 5000;
-  assert.equal(l.take("d"), true, "after the windows expired, the sweep makes room");
+  assert.equal(l.take("e"), true, "after the windows expired, the sweep makes room");
   assert.equal(l.size, 1);
 });
 

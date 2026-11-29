@@ -23,7 +23,7 @@ function setup(o: { eligible?: boolean; t0?: number } = {}) {
     priceMicroCcd: 1_000_000n,
     secret: Buffer.from("test-secret"),
     readEscrow: async (id) => escrows.get(id) ?? null,
-    serveSignal: async (asset) => { served++; return { status: 200, body: { signal: { asset, regime: "RISK_ON" }, commitment: "c0ffee" } }; },
+    serveSignal: async (asset) => { served++; return { status: 200, body: { signal: { asset, regime: "RISK_ON", as_of: new Date(Math.floor(t / 86_400_000) * 86_400_000 - 86_400_000).toISOString().slice(0, 10) }, commitment: "c0ffee" } }; },
     isAccount: (a) => a.length === 50,
     checkBuyer: async () => (o.eligible === false ? { ok: false, reason: "buyer_proof_required", message: "verify first" } : { ok: true, proofRef: VAA }),
     proofOf: () => VAA,
@@ -110,7 +110,7 @@ test("paid after the quote expired, or collected after the window: refused", asy
   const s = setup();
   const q = await quoted(s);
   s.advance(16 * 60_000);
-  s.put(9n, { memo: q.memo });
+  s.put(9n, { memo: q.memo, state: "Held", paidTo: null });
   assert.equal((await s.sale.deliver("BTC", "9", q.claim_token)).body.error, "quote_expired");
   const s2 = setup();
   const q2 = await quoted(s2);
@@ -163,4 +163,28 @@ test("wallet buyers: quote carries the pay energy and JSON parameters; find retu
   assert.equal(f.escrow_id, "12");
   assert.equal(f.release_energy, "3000");
   assert.deepEqual(calls, ["pay 1313", "release 12"]);
+});
+
+test("paid late but already released to the seller: delivered (the seller was paid)", async () => {
+  const s = setup();
+  const q = await quoted(s);
+  s.advance(16 * 60_000);
+  s.put(20n, { memo: q.memo });
+  assert.equal((await s.sale.deliver("BTC", "20", q.claim_token)).status, 200);
+});
+
+test("one payment, one day's call: after the call changes, the old purchase is not served the new one", async () => {
+  const s = setup();
+  const q = await quoted(s);
+  s.put(21n, { memo: q.memo });
+  s.advance(15 * 3600_000); // past 00:00 UTC: the call on sale is a new day's
+  const d = await s.sale.deliver("BTC", "21", q.claim_token);
+  assert.equal(d.body.error, "call_replaced");
+});
+
+test("no quotes in the minutes before 00:00 UTC", async () => {
+  const s = setup({ t0: Date.parse("2026-11-29T23:50:00Z") });
+  const q = await s.sale.quote("BTC", BUYER);
+  assert.equal(q.ok, false);
+  if (!q.ok) assert.equal(q.error, "day_rollover");
 });

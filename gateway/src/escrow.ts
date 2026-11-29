@@ -193,7 +193,7 @@ export async function escrowSchemaBase64(grpc: Grpc, contract: ContractAddress.T
 }
 
 /** The escrow id a successful pay created: the contract logs nothing else we need, so read it back by buyer + memo among the newest ids */
-export async function escrowIdOf(grpc: Grpc, contract: ContractAddress.Type, buyer: string, memo: string, lookBack = 10n): Promise<bigint | null> {
+export async function escrowIdOf(grpc: Grpc, contract: ContractAddress.Type, buyer: string, memo: string, lookBack = 100n): Promise<bigint | null> {
   const { nextId } = await escrowNextId(grpc, contract);
   for (let id = nextId - 1n; id >= 0n && id >= nextId - lookBack; id--) {
     const e = await escrowRead(grpc, contract, id).catch(() => null);

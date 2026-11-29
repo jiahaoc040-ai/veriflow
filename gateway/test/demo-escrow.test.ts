@@ -60,6 +60,21 @@ test("with a sale: the memo is the quote's, and the signal is collected only aft
   assert.equal(j.signal_purchase.signal.asset, "BTC");
 });
 
+test("a replay never hands out the paid call: signal and text are dropped, on-chain links kept", async () => {
+  const sale = {
+    quote: async () => ({ ok: true as const, quote: { memo: "vf1:BTC:abc:0123456789ab", claim_token: "f".repeat(32), minutes: 10 } }),
+    deliver: async () => ({ status: 200, body: { signal: { asset: "BTC", signal: "RISK_OFF" }, canonical: "{secret}", commitment: "c0", anchor_tx: "aa", payment: { via: "escrow" } } }),
+  };
+  const s = await serve(escrowDemoRouter({ makeChain: () => fakeChain([]), expectedModule: "good", lock: { busy: false }, sale, perIpPerHour: 1 }));
+  await post(s.url);
+  const j = await (await post(s.url)).json();
+  s.close();
+  assert.equal(j.replay.reason, "per_ip_limit");
+  assert.equal(j.signal_purchase.signal, null);
+  assert.equal(j.signal_purchase.canonical, null);
+  assert.equal(j.signal_purchase.commitment, "c0");
+});
+
 test("with a sale: no quote (buyer not eligible), nothing is paid", async () => {
   const calls: string[] = [];
   const sale = {

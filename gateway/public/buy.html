@@ -32,6 +32,8 @@
   #steps li a, #signal a { color:var(--accent); }
   pre { white-space:pre-wrap; overflow-wrap:anywhere; }
   button { min-height:44px; }
+  #accountRow { margin-top:0; }
+  #account { flex:1; min-height:44px; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font:13px ui-monospace,monospace; }
 </style>
 </head>
 <body>
@@ -50,7 +52,7 @@
   <div class="card">
     <h2>Buy</h2>
     <label for="account">Paying account (from your wallet)</label>
-    <div class="row" style="margin-top:0"><select id="account" disabled style="flex:1;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:13px ui-monospace,monospace"><option value="">—</option></select><button id="choose" class="secondary">Choose account</button></div>
+    <div class="row" id="accountRow"><select id="account" disabled><option value="">—</option></select><button id="choose" class="secondary">Choose account</button></div>
     <p class="links muted" id="accountNote">Press “Choose account”: the wallet asks which accounts this site may use. If yours is missing, add it there.</p>
     <div class="row"><button data-asset="BTC">Buy a BTC call</button><button data-asset="ETH" class="secondary">Buy an ETH call</button></div>
     <div class="row" id="resume"></div>

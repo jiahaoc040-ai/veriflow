@@ -92,36 +92,45 @@ async function run(asset: string) {
     s2.className = "ok";
     s2.innerHTML = `✅ Paid into the escrow: ${txa(payTx, "pay transaction")}`;
 
-    const s3 = step(null, "Waiting for the pay to finalize and finding your escrow…");
-    let found: { escrow_id: string; state: string; release_energy: string | null; release_error: string | null } | null = null;
-    for (let i = 0; i < 40 && !found; i++) {
-      await sleep(3000);
-      const f = await fetch(`/escrow-sale/${asset}/find?buyer=${encodeURIComponent(account)}&memo=${encodeURIComponent(q.memo)}`);
-      if (f.ok) found = await f.json();
-    }
-    if (!found) throw new Error("The escrow did not appear within two minutes. Open the pay transaction above; if it failed, nothing was taken.");
-    s3.className = "ok";
-    s3.innerHTML = `✅ Escrow ${esc(found.escrow_id)} is ${esc(found.state)}, recorded for #1313's wallet`;
-    save({ asset, account, q, id: found.escrow_id });
-
-    if (found.state === "Held") {
-      if (!found.release_energy) throw new Error(`The contract would refuse the release now (${found.release_error}). The CCD stay yours: refund escrow ${found.escrow_id} from your wallet.`);
-      const s4 = step(null, "Release: confirm in your wallet. The contract reads the registry again and pays only the wallet it recorded…");
-      const relTx = await w.sendTransaction(account, AccountTransactionType.Update, {
-        amount: CcdAmount.zero(),
-        address,
-        receiveName: ReceiveName.fromString(`${cfg.name}.release`),
-        maxContractExecutionEnergy: Energy.create(BigInt(found.release_energy)),
-      }, Number(found.escrow_id), schema);
-      s4.className = "ok";
-      s4.innerHTML = `✅ Released: ${txa(relTx, "release transaction")}`;
-    }
-    await collect(asset, found.escrow_id, q.claim_token);
+    await finish(w, cfg, asset, account, q);
   } catch (e) {
     step(false, esc(e instanceof Error ? e.message : String(e)));
   } finally {
     go.forEach((b) => (b.disabled = false));
   }
+}
+
+type Quote = { memo: string; claim_token: string };
+type Cfg = { contract: { index: string; subindex: string }; name: string; schema: string };
+
+/** After the pay: find the escrow, release it from the wallet, collect. Also the resume path after a reload */
+async function finish(w: Wallet, cfg: Cfg, asset: string, account: string, q: Quote) {
+  const s3 = step(null, "Waiting for the pay to finalize and finding your escrow…");
+  let found: { escrow_id: string; state: string; late?: boolean; release_energy: string | null; release_error: string | null } | null = null;
+  for (let i = 0; i < 40 && !found; i++) {
+    const f = await fetch(`/escrow-sale/${asset}/find?buyer=${encodeURIComponent(account)}&memo=${encodeURIComponent(q.memo)}`);
+    if (f.ok) found = await f.json();
+    else await sleep(3000);
+  }
+  if (!found) throw new Error(`Your escrow was not found yet. If the pay transaction above succeeded, the CCD are held for you in the contract, not lost: keep this tab, or note memo ${q.memo} and claim token ${q.claim_token}, and press “Resume” later.`);
+  s3.className = "ok";
+  s3.innerHTML = `✅ Escrow ${esc(found.escrow_id)} is ${esc(found.state)}, recorded for #1313's wallet`;
+  save({ asset, account, q, id: found.escrow_id });
+
+  if (found.state === "Held") {
+    if (found.late) throw new Error(`The pay arrived after the quote expired, so this page will not release it (the seller would not deliver). Refund escrow ${found.escrow_id} from your wallet before its claim window opens; the CCD are still yours.`);
+    if (!found.release_energy) throw new Error(`The contract would refuse the release now (${found.release_error}). The CCD stay in escrow ${found.escrow_id}; you can refund it from your wallet before its claim window opens.`);
+    const s4 = step(null, "Release: confirm in your wallet. The contract reads the registry again and pays only the wallet it recorded…");
+    const relTx = await w.sendTransaction(account, AccountTransactionType.Update, {
+      amount: CcdAmount.zero(),
+      address: ContractAddress.create(BigInt(cfg.contract.index), BigInt(cfg.contract.subindex)),
+      receiveName: ReceiveName.fromString(`${cfg.name}.release`),
+      maxContractExecutionEnergy: Energy.create(BigInt(found.release_energy)),
+    }, Number(found.escrow_id), { type: "module", value: cfg.schema });
+    s4.className = "ok";
+    s4.innerHTML = `✅ Released: ${txa(relTx, "release transaction")}`;
+  }
+  await collect(asset, found.escrow_id, q.claim_token);
 }
 
 async function collect(asset: string, id: string, claim: string) {
@@ -143,7 +152,7 @@ async function collect(asset: string, id: string, claim: string) {
     await sleep(3000);
   }
   s5.className = "bad";
-  s5.innerHTML = "❌ Not collected yet. Reload this page within 24 hours to try again.";
+  s5.innerHTML = `❌ Not collected yet. Reload this page (same tab) and press “Resume” before 00:00 UTC; or note escrow ${esc(id)} and claim token ${esc(claim)}.`;
 }
 
 /** The accounts the wallet lets this site use (the wallet asks which ones); the page picks among them, not the wallet's current one */
@@ -161,11 +170,20 @@ $("choose").addEventListener("click", async () => {
   catch (e) { $("accountNote").textContent = e instanceof Error ? e.message : String(e); }
 });
 document.querySelectorAll<HTMLButtonElement>("button[data-asset]").forEach((b) => b.addEventListener("click", () => run(b.dataset.asset!)));
-// A purchase paid but not collected in this tab (e.g. after a reload): offer to collect it
+// A purchase started in this tab and not collected (e.g. a reload after the pay): find it again, release if needed, collect
 const pending = load();
-if (pending?.id && pending?.q?.claim_token) {
+if (pending?.q?.claim_token && pending?.account) {
   const b = document.createElement("button");
-  b.textContent = `Collect escrow ${pending.id} (${pending.asset})`;
-  b.addEventListener("click", () => collect(pending.asset, pending.id, pending.q.claim_token));
+  b.textContent = `Resume ${pending.asset} purchase${pending.id ? ` (escrow ${pending.id})` : ""}`;
+  b.addEventListener("click", async () => {
+    $("steps").innerHTML = "";
+    try {
+      const w = await wallet();
+      const cfg = await json(await fetch("/escrow-sale/wallet-config"));
+      if (cfg.error) throw new Error(cfg.message ?? cfg.error);
+      explorer = cfg.explorer ?? explorer;
+      await finish(w, cfg, pending.asset, pending.account, pending.q);
+    } catch (e) { step(false, esc(e instanceof Error ? e.message : String(e))); }
+  });
   $("resume").appendChild(b);
 }

@@ -54,6 +54,7 @@
     <p id="links" class="links"></p>
     <pre id="log"></pre>
   </div>
+  <p class="links"><a href="/">← VeriFlow</a> · <a href="/buy">Buy with your wallet</a></p>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -122,7 +123,9 @@
       setResult(`✅ Eligible. ${account.slice(0, 8)}… can now buy signals (until ${r.expiresAt.slice(0, 10)}).`, "ok");
       $("links").innerHTML = txLink("Request anchor (VRA)", r.requestAnchorTx) + "<br>" + txLink("Audit anchor (VAA)", r.auditAnchorTx);
     } catch (e) {
-      setResult("❌ Not eligible: " + (e.message || e), "bad");
+      const msg = String(e.message || e);
+      // No wallet, a closed popup or a network error is not a verdict on the person: only a refused proof is "not eligible"
+      setResult((/wallet not found|rejected|denied|cancel|fetch|network/i.test(msg) ? "❌ Could not complete: " : "❌ Not eligible: ") + msg, "bad");
       // The server is the source of truth: if the proof was in fact accepted, show that instead of a front-end error
       await refreshStatus().catch(() => {});
     } finally {

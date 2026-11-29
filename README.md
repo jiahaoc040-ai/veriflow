@@ -189,7 +189,7 @@ npm run escrow -- pay 1313 1 60 "order"  # BUYER_KEY_FILE pays 1 CCD into escrow
 npm run escrow -- release 0              # pays #1313's on-chain agentWallet
 ```
 
-Live on testnet: `<13171,0>`, module `b1b62b09…`; on the live site, **Pay #1313 through the escrow** runs pay and release with our demo buyer. Transactions: [docs/evidence/escrow-v2-2026-11-27.txt](docs/evidence/escrow-v2-2026-11-27.txt).
+Live on testnet: `<13171,0>`, module `b1b62b09…`; on the live site, **Buy BTC through the escrow** runs pay and release with our demo buyer and hands over the call; [/buy](https://veriflow-yrhp.onrender.com/buy) does the same from your own wallet. Transactions: [docs/evidence/escrow-v2-2026-11-27.txt](docs/evidence/escrow-v2-2026-11-27.txt).
 
 v2 follows an outside review (Cursor) of v1 `<13170,0>`, which paid whatever wallet the registry named at payout (an owner could re-point it after a payment), could leave CCD stuck if the registry answer became unreadable, and had no final deadline. v1 is superseded; its transactions: [docs/evidence/escrow-2026-11-27.txt](docs/evidence/escrow-2026-11-27.txt).
 

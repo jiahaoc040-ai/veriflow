@@ -81,8 +81,10 @@ export function escrowDemoRouter(o: EscrowDemoOptions) {
   let lastRun: { at: string; body: Record<string, unknown> } | undefined;
   const replay = async (reason: string) => {
     if (!lastRun) return undefined;
-    const { ms: _m, ...rest } = lastRun.body;
-    return { ...rest, left_today: await left().catch(() => null), replay: { at: lastRun.at, reason } };
+    const { ms: _m, signal_purchase: sp, ...rest } = lastRun.body as Record<string, unknown> & { signal_purchase?: Record<string, unknown> };
+    // The call itself stays paid content until its reveal: a replay keeps the on-chain links, not the signal or its text
+    const kept = sp ? { commitment: sp.commitment, anchor_tx: sp.anchor_tx, payment: sp.payment, signal: null, canonical: null } : undefined;
+    return { ...rest, ...(kept ? { signal_purchase: kept } : {}), left_today: await left().catch(() => null), replay: { at: lastRun.at, reason } };
   };
 
   r.get("/demo/escrow/status", async (_req, res) => {
