@@ -11,6 +11,7 @@ import { AccountTransactionType, CcdAmount, ContractAddress, Energy, ReceiveName
 
 type Wallet = {
   connect(): Promise<string | undefined>;
+  requestAccounts?(): Promise<string[]>;
   sendTransaction(account: string, type: AccountTransactionType, payload: unknown, parameters?: unknown, schema?: unknown): Promise<string>;
 };
 
@@ -52,9 +53,9 @@ async function run(asset: string) {
   $("signal").innerHTML = "";
   try {
     const w = await wallet();
-    const account = await w.connect();
-    if (!account) throw new Error("The wallet did not share an account.");
-    step(true, `Wallet connected: <span class="mono">${esc(account)}</span>`);
+    const account = (document.getElementById("account") as HTMLSelectElement).value || (await accounts(w))[0];
+    if (!account) throw new Error("The wallet did not share an account. Press “Choose account” first.");
+    step(true, `Paying from <span class="mono">${esc(account)}</span>`);
 
     const cfg = await json(await fetch("/escrow-sale/wallet-config"));
     if (cfg.error) throw new Error(cfg.message ?? cfg.error);
@@ -145,6 +146,20 @@ async function collect(asset: string, id: string, claim: string) {
   s5.innerHTML = "❌ Not collected yet. Reload this page within 24 hours to try again.";
 }
 
+/** The accounts the wallet lets this site use (the wallet asks which ones); the page picks among them, not the wallet's current one */
+async function accounts(w: Wallet): Promise<string[]> {
+  const list = w.requestAccounts ? await w.requestAccounts() : [await w.connect()].filter((a): a is string => !!a);
+  const sel = document.getElementById("account") as HTMLSelectElement;
+  const keep = sel.value;
+  sel.innerHTML = list.map((a) => `<option value="${esc(a)}">${esc(a.slice(0, 8))}…${esc(a.slice(-6))}</option>`).join("");
+  if (list.includes(keep)) sel.value = keep;
+  sel.disabled = list.length === 0;
+  return list;
+}
+$("choose").addEventListener("click", async () => {
+  try { const l = await accounts(await wallet()); $("accountNote").textContent = l.length ? `${l.length} account(s) shared by the wallet; pick the one with your eligibility proof.` : "The wallet shared no account."; }
+  catch (e) { $("accountNote").textContent = e instanceof Error ? e.message : String(e); }
+});
 document.querySelectorAll<HTMLButtonElement>("button[data-asset]").forEach((b) => b.addEventListener("click", () => run(b.dataset.asset!)));
 // A purchase paid but not collected in this tab (e.g. after a reload): offer to collect it
 const pending = load();
