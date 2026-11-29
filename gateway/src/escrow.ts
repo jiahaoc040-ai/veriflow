@@ -37,6 +37,7 @@ import { env, loadAccount } from "./config.js";
 import { createGrpc } from "./grpc.js";
 import { NET, txLink } from "./network.js";
 import { isMain } from "./is-main.js";
+import { energyLimit } from "./energy.js";
 
 export const ESCROW_NAME = "veriflow_escrow";
 /** The verifiable build CI made from contract-escrow/ (cargo concordium verify-build: "Source and module match") */
@@ -132,7 +133,8 @@ export async function escrowSend(grpc: Grpc, contract: ContractAddress.Type, acc
   const nonce = opts.nonce ? SequenceNumber.create(opts.nonce(fromNode.value)) : fromNode;
   const tx = Transaction.updateContract(
     { amount: CcdAmount.fromMicroCcd(microCcd), address: contract, receiveName: method(entry), message: asParam(param) },
-    Energy.create(60_000),
+    // What the dry run used, with headroom: a fixed 60 000 would need the account to cover that whole limit up front
+    Energy.create(dry.tag === "success" ? energyLimit(dry.usedEnergy.value, 60_000) : 60_000),
   ).addMetadata({ sender: acct.accountAddress, nonce, expiry: TransactionExpiry.futureMinutes(5) }).build();
   const hash = await grpc.sendTransaction(await Transaction.signAndFinalize(tx, acct.signer));
   const hex = TransactionHash.toHexString(hash);

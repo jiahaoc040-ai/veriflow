@@ -34,6 +34,7 @@ import { env, loadAccount } from "./config.js";
 import { createGrpc } from "./grpc.js";
 import { forgetNonce, pickNonce, serialize } from "./txqueue.js";
 import { isMain } from "./is-main.js";
+import { energyLimit } from "./energy.js";
 
 export const CONTRACT_V2_NAME = "veriflow_registry_v2";
 export const MODULE_V2_URL = "https://github.com/jiahaoc040-ai/veriflow/releases/download/registry-module-v2/module.wasm.v1";
@@ -157,11 +158,17 @@ export function createV2Writer(keyFile: string, contract: ContractAddress.Type) 
   };
   const update = (entry: string, param: Buffer, energy = 30_000, onSent?: (tx: string) => Promise<void>) =>
     serialize(acct.address, async () => {
+      // Dry run first: a call the contract would reject is not sent (no fee), and the energy limit is what the call needs.
+      // The node refuses a transaction whose energy limit the account could not pay for in full, so a generous fixed
+      // limit makes a well-funded account fail with "not enough funds" once its balance drops below it
+      const dry = await grpc.invokeContract({ contract, invoker: acct.accountAddress, method: method(entry), parameter: Parameter.fromBuffer(ab(param)), amount: CcdAmount.zero() });
+      if (dry.tag !== "success") throw new RejectedError(`${entry} would be rejected (nothing sent): ${reason({ rejectReason: (dry as any).reason, transactionType: "dry run" })}`);
+      const limit = energyLimit(dry.usedEnergy.value, energy);
       const fromNode = (await grpc.getNextAccountNonce(acct.accountAddress)).nonce.value;
       const nonce = SequenceNumber.create(pickNonce(acct.address, fromNode));
       const tx = Transaction.updateContract(
         { amount: CcdAmount.zero(), address: contract, receiveName: method(entry), message: Parameter.fromBuffer(ab(param)) },
-        Energy.create(energy),
+        Energy.create(limit),
       )
         .addMetadata({ sender: acct.accountAddress, nonce, expiry: TransactionExpiry.futureMinutes(5) })
         .build();
