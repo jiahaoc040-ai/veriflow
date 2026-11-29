@@ -33,7 +33,7 @@
   "dependencies": {
     "@concordium/web-sdk": "^12.1.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@noble/curves": "^1.9.7",
+    "@noble/curves": "^2.4.0",
     "@types/pg": "^8.23.1",
     "@x402/concordium": "^2.32.0",
     "@x402/core": "^2.32.0",
