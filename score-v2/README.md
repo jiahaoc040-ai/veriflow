@@ -1,6 +1,6 @@
 ## VeriFlow scoring rule v2 — contract `<13115,0>`
 
-Run 2026-11-28T15:50:46.762Z, valid until 2026-11-29T17:50:46.762Z.
+Run 2026-11-29T00:02:45.778Z, valid until 2026-11-30T02:02:45.778Z.
 
 **Rule anchor:** verified — the scripts run here are byte-identical to the rule registered on-chain before the first commit, and the contract is the named deployment
 
@@ -8,12 +8,12 @@ Registered text: `veriflow:scoring:v2:13115:08e3b49e4e6d0a11f1d2af4c6754537d695c
 
 | | |
 |---|---|
-| Commit integrity 2026-11-21 → 2026-11-26 | 12 / 12 required slots committed |
+| Commit integrity 2026-11-21 → 2026-11-27 | 14 / 14 required slots committed |
 | Reveal integrity | 0 / 0 due calls revealed and matching Binance |
 
 No failures.
 
-**Performance:** not published — no scored day yet. Pending days (exit candle still open): 6.
+**Performance:** not published — no scored day yet. Pending days (exit candle still open): 7.
 
 **The calls scored** (read from contract `<13115,0>` on a Concordium node; commitment = SHA-256 of the call text, revealed after 7 days):
 
@@ -31,5 +31,7 @@ No failures.
 | 2026-11-25 | ETH | `3d58b5d7144fe5ef0fb3e563054f2e06c8ed06caba6fdd0b4d889065a5d6e6c4` | 2026-11-26T00:42:16.495Z | not yet |
 | 2026-11-26 | BTC | `063e789ddee816cea3e19f7609e926ea5ce590ffbc0fa1c66a56fd26f4c3e996` | 2026-11-27T00:41:18.936Z | not yet |
 | 2026-11-26 | ETH | `6be71920ab5a41006fd2443dac49e1f4ed8c88f4e1e2f54be91e9d20b490dfce` | 2026-11-27T00:41:24.936Z | not yet |
+| 2026-11-27 | BTC | `9ca2fd06ec6a9124297575d1cb1ff1699951a9df07a70e0905fdd37645b00d27` | 2026-11-28T00:14:31.830Z | not yet |
+| 2026-11-27 | ETH | `14779cf4db406be9c73770bfd73251385a9e2269e3de57ba4d2b4beebf319c85` | 2026-11-28T00:14:39.830Z | not yet |
 
-Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/46161974150 · code at commit f6def1546550a9c310ed2f1774d51c565ab1b0f4
+Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/46204459437 · code at commit 66e009ceb9335e001c87d06a89f4286f3972e8f1
