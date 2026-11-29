@@ -207,6 +207,28 @@ async function main() {
     console.log("\nAgent Card pinned on-chain. Badge check:");
   }
 
+  if (cmd === "set-external-ref") {
+    // Link the agent to the EVM key that is its Base payTo, so checkers that start from the registry (x402 Doctor) can verify
+    // that payTo: the key must already be bound in CIS-8 to this agent's OWNER (checked first, nothing is sent otherwise)
+    const pk = (process.argv[4] ?? process.env.SELLER_EVM_PUBLIC_KEY ?? "").trim().replace(/^0x/i, "").toLowerCase();
+    if (!arg || !/^04[0-9a-f]{128}$/.test(pk)) throw new Error("usage: npm run registry -- set-external-ref <tokenId> <uncompressed EVM public key 0x04…> (or SELLER_EVM_PUBLIC_KEY)");
+    const key = { namespace: NET.evm.network, key_type: "secp256k1-uncompressed", public_key_hex: pk };
+    const bound = await registryTool("owner_of_key", { network: REGISTRY_NETWORK, external_key: key });
+    if (!bound || bound.status !== "Active" || bound.owner !== ownerB58)
+      throw new Error(`the key is not Active in CIS-8 for this owner (${ownerB58}): ${JSON.stringify(bound)}; bind it first (npm run cis8)`);
+    console.log(`CIS-8: key bound to the owner ${ownerB58}, Active`);
+    const built = await registryTool("build_set_external_reference", {
+      network: REGISTRY_NETWORK,
+      token_id: arg,
+      sender: ownerB58,
+      external_reference: { contract_address: { index: Number(NET.cis8Registry.index), subindex: Number(NET.cis8Registry.subindex) }, kind: "Cis8", key },
+    });
+    await submit(owner, built);
+    const now = await registryTool("agent_of", { network: REGISTRY_NETWORK, token_id: arg });
+    console.log(`\n✅ agent #${arg}'s external_reference: ${JSON.stringify(now.external_reference ?? now)}`);
+    return;
+  }
+
   if (cmd === "set-wallet") {
     if (!arg) throw new Error("usage: npm run registry -- set-wallet <tokenId>");
     const wallet = loadAccount(env("SELLER_KEY_FILE", "keys/seller.export"));
@@ -261,7 +283,7 @@ async function main() {
     return;
   }
 
-  console.log("usage: npm run registry -- register | set-uri <tokenId> | set-wallet <tokenId> | status <tokenId>");
+  console.log("usage: npm run registry -- register | set-uri <tokenId> | set-wallet <tokenId> | set-external-ref <tokenId> <EVM public key> | status <tokenId>");
 }
 
 if (isMain(import.meta.url)) {
