@@ -7,10 +7,10 @@ import express from "express";
 import { checkSellerAt, summarize, type GuardDeps, type GuardVerdict } from "./guard.js";
 import { scrubDetail } from "./security.js";
 
-export type Preset = { id: string; name: string; who: string; url: string; init: RequestInit; mainnet?: true };
+export type Preset = { id: string; name: string; who: string; url: string; init: RequestInit; mainnet?: true; payNetwork?: string };
 
 /** A check run on Concordium mainnet with the published npm package (gateway.ts wires it; this file names no mainnet constants) */
-export type MainnetCheck = (url: string, init: RequestInit) => Promise<{ verdict: GuardVerdict; picked: { amount?: string; asset?: string; network: string; payTo: string } }>;
+export type MainnetCheck = (url: string, init: RequestInit, payNetwork?: string) => Promise<{ verdict: GuardVerdict; picked: { amount?: string; asset?: string; network: string; payTo: string } }>;
 
 const QA = JSON.stringify({
   question: "Explain why the sky appears blue during the day.",
@@ -27,6 +27,7 @@ export function presets(publicUrl: string): Preset[] {
     { id: "vet402-s2", name: "vet402 S2", who: "the vet402 team's test seller, on vet402's site", url: "https://vet402-concordium.fly.dev/s2/resource", init: { method: "GET" } },
     { id: "vet402-s3", name: "vet402 S3", who: "the vet402 team's seller built to take payment and return nothing", url: "https://vet402-concordium.fly.dev/s3/resource", init: { method: "GET" } },
     { id: "doctor-mainnet", name: "x402 Doctor (agent #5120, mainnet)", who: "another team, on Concordium mainnet: read live from a mainnet node by the published concordium-x402-guard package", url: "https://x402-doctor.fizzl.eu/api/v1/preflight", init: { method: "GET" }, mainnet: true },
+    { id: "doctor-fix-mainnet", name: "x402 Doctor /fix (agent #5120, CCD on mainnet)", who: "another team's paid fix service, priced in CCD on Concordium mainnet: read live from a mainnet node by the published concordium-x402-guard package", url: `https://x402-doctor.fizzl.eu/api/v1/fix?url=${encodeURIComponent(`${publicUrl}/signal/BTC`)}`, init: { method: "GET" }, mainnet: true, payNetwork: "ccd:9dd9ca4d19e9393877d2c44b70f89acb" },
     { id: "veriflow", name: "VeriFlow (agent #1313)", who: "this site's own seller", url: `${publicUrl}/signal/BTC`, init: { method: "GET" } },
   ];
 }
@@ -50,7 +51,7 @@ export function guardPresetRouter(o: { publicUrl: string; deps: () => GuardDeps;
     if (!job) {
       job = (async () => {
         try {
-          const { verdict, picked } = p.mainnet && o.mainnet ? await o.mainnet(p.url, p.init) : await checkSellerAt(p.url, p.init, o.deps());
+          const { verdict, picked } = p.mainnet && o.mainnet ? await o.mainnet(p.url, p.init, p.payNetwork) : await checkSellerAt(p.url, p.init, o.deps());
           const body = shape(p, verdict, picked, now());
           cache.set(p.id, { at: now(), body });
           return body;

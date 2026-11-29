@@ -587,7 +587,7 @@ app.use("/guard", limitGuard);
 // One set of mainnet deps (one gRPC client) for the life of the process
 let mainnetDepsOnce: ReturnType<typeof pkgGuardDeps> | undefined;
 const mainnetDeps = () => (mainnetDepsOnce ??= pkgGuardDeps({ network: "mainnet" }));
-const mainnetGuard = (url: string, init: RequestInit) => pkgCheckSellerAt(url, init, mainnetDeps(), {}, PKG_NETWORKS.mainnet.evmNetwork);
+const mainnetGuard = (url: string, init: RequestInit, payNetwork?: string) => pkgCheckSellerAt(url, init, mainnetDeps(), {}, payNetwork ?? PKG_NETWORKS.mainnet.evmNetwork);
 app.use(guardPresetRouter({ publicUrl: PUBLIC_URL, deps: guardDeps, mainnet: process.env.MAINNET_GUARD_PRESET === "off" ? undefined : mainnetGuard }));
 
 // Live demo button: our buyer agent #1478 buys one call from this seller, on the server (demo-buy.ts). Off unless a key file is configured
