@@ -60,6 +60,31 @@
   .info { color:var(--muted); }
   .summary { margin:10px 0 6px; padding:10px 12px; border-radius:8px; background:var(--card); border:1px solid var(--line); font-weight:600; }
   .small { font-size:12px; } .lead { margin-top:0; font-size:13px; } .verdict { margin:6px 0 0; font-weight:600; }
+
+  /* Phones: long hashes, addresses and JSON wrap anywhere instead of widening the page */
+  #demoOut, #escrowOut, #guardOut, .checks li { overflow-wrap: anywhere; }
+  .brand { flex-wrap: wrap; row-gap: 6px; }
+  .net { white-space: nowrap; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 600px) {
+    /* Tap targets of at least 44 px */
+    button, a.button { min-height: 44px; }
+    .nav { gap: 4px; margin-left: -6px; }
+    .nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+    .badge { display: inline-flex; align-items: center; min-height: 44px; }
+    details > summary { padding: 12px 0; }
+    textarea { font-size: 16px; }
+    /* The commitments table: two lines per row, no sideways scrolling (hidden result rows stay hidden) */
+    table.commits thead { display: none; }
+    table.commits, #rows { display: block; }
+    #rows > tr:not([hidden]) { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    #rows > tr > td { display: block; padding: 0; border: 0; }
+    #rows > tr > td:nth-child(1) { white-space: nowrap; }
+    #rows > tr > td:nth-child(4) { grid-row: 2; grid-column: 1 / 4; }
+    #rows > tr > td:nth-child(5) { grid-row: 2; grid-column: 4; }
+    #rows > tr > td:nth-child(6) { grid-row: 1; grid-column: 4; }
+    #rows > tr > td[colspan] { grid-column: 1 / -1; }
+  }
 </style>
 </head>
 <body>
@@ -95,14 +120,14 @@
   <div class="card try" id="demo" hidden>
     <h2><span class="step">Try 1</span>Watch an agent buy one call</h2>
     <p class="muted lead">Our buyer agent <b>#1478</b> runs on this server. It checks this seller, agent <b>#1313</b>, on Concordium before signing anything, pays 1 testnet CCD over x402, and the seller checks it back. You pay nothing. Then your browser checks the call it bought against the chain. <span id="demoLeft"></span></p>
-    <p><button class="primary" data-asset="BTC">Buy a BTC call</button> <button data-asset="ETH">Buy an ETH call</button></p>
+    <p class="btnrow"><button class="primary" data-asset="BTC">Buy a BTC call</button> <button data-asset="ETH">Buy an ETH call</button></p>
     <div id="demoOut"></div>
   </div>
 
   <div class="card try" id="escrowDemo" hidden>
     <h2><span class="step">Try 2</span>Buy a BTC call through the escrow contract</h2>
     <p class="muted lead">The same buyer buys a BTC call, but the money goes through our escrow contract <a id="escrowLink" class="mono" target="_blank" rel="noopener"></a> instead of a direct transfer, so the chain, not our server, decides whether it reaches agent <b>#1313</b>. The seller quotes a memo bound to this buyer (whose zero-knowledge proof is re-checked first); the signal is handed over only after the contract has paid, read back from the contract. The contract calls the CIS-8004 Agent Registry itself: when the CCD comes in (held only for an Active agent with an <span class="mono">agentWallet</span>, which it records), and again at release (paid only to that recorded wallet, only if the registry still names it). First it is asked about three agents it must refuse; those are read-only calls, nothing is sent. You pay and sign nothing. <span id="escrowLeft"></span></p>
-    <p><button class="primary" id="escrowGo">Buy BTC through the escrow</button></p>
+    <p class="btnrow"><button class="primary" id="escrowGo">Buy BTC through the escrow</button></p>
     <div id="escrowOut"></div>
     <p class="small muted">This button is our own buyer paying our own seller. Done by someone else: a friend of the developer, on his own account (19836), <a href="https://ccdexplorer.io/testnet/transaction/33bc24f4685ff27aa8f8158f94efd5eca88732fc9e04c8a45f74a27158e7587a" target="_blank" rel="noopener">paid #1313 into the escrow</a> and never released it; after the window #1313's own wallet <a href="https://ccdexplorer.io/testnet/transaction/e07f525d0887f910764de8798953eb1e3c1e292ad2088f9db6e373602e3d4e34" target="_blank" rel="noopener">claimed it</a>, the contract reading the registry again. And when a test agent's wallet was swapped after payment, the release was <a href="https://testnet.ccdscan.io/?dcount=1&amp;dentity=transaction&amp;dhash=ce9420ab9bb1beea81691ba39bfd1864337da596b2845f1bc8a3692fb03d0af3" target="_blank" rel="noopener">refused on-chain (−22)</a> and the buyer <a href="https://ccdexplorer.io/testnet/transaction/4ec9064e34cf03f62db480fd4075641375535181f4c919a458c79df68b8d8088" target="_blank" rel="noopener">refunded</a>.</p>
   </div>
@@ -110,7 +135,7 @@
   <div class="card try" id="guardCard">
     <h2><span class="step">Try 3</span>Check another team's seller before paying</h2>
     <p class="muted lead">The same checks our buyer runs, as a guard any x402 agent can wrap around its own client (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">npm install concordium-x402-guard</a>). This server calls the seller, reads whom it wants to be paid, and checks that seller on Concordium. Nothing is paid. Results are cached for a minute. <b>One runs on Concordium mainnet</b>: x402 Doctor (#5120), checked live against the mainnet Agent Registry and its CIS-8 key binding by the published <code>concordium-x402-guard</code> package.</p>
-    <p id="guardButtons"></p>
+    <p id="guardButtons" class="btnrow"></p>
     <div id="guardOut"></div>
   </div>
 
@@ -124,7 +149,7 @@
   <div class="card">
     <h2>On-chain commitments</h2>
     <p class="muted lead">Since 2026-11-22 every call is committed to <a href="https://ccdexplorer.io/testnet/contract/13115/0" target="_blank" rel="noopener">contract v2 <code>&lt;13115,0&gt;</code></a>: at most one per asset and day, accepted only in the day after that close, before any sale and long before the 7-day outcome it is scored on. Rows marked <em>v1</em> come from the retired system (<code>&lt;13094,0&gt;</code>), which allowed more than one commit per day; that is why v2 replaced it. No hit rate is shown: the score is computed only from the chain and Binance by the <a href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/SCORING-v2.md">scoring rule registered on-chain before the first v2 call</a>. This page recomputes hashes in your browser but reads transactions through this server; for a check that does not, open the transaction on CCDExplorer.</p>
-    <div class="scroll"><table>
+    <div class="scroll"><table class="commits">
       <thead><tr><th>Date</th><th>Asset</th><th>Contract</th><th>Commitment</th><th>Anchor</th><th></th></tr></thead>
       <tbody id="rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
     </table></div>
@@ -134,7 +159,7 @@
     <h2>Verify a signal you bought</h2>
     <p class="muted lead">Paste the <code>canonical</code> string from your purchase. Change one character and it fails.</p>
     <textarea id="pasted" placeholder='{"as_of":"2026-11-17","asset":"BTC",…}'></textarea>
-    <p><button class="primary" id="verifyPasted">Verify</button></p>
+    <p class="btnrow"><button class="primary" id="verifyPasted">Verify</button></p>
     <div id="pastedOut"></div>
   </div>
 
@@ -269,7 +294,7 @@
   // Another team's reputation service (vet402) with no record for this seller: passed because it does not block, not because it vouched
   const infoOnly = (c) => c.ok && /independent delivery record/.test(c.name) && /unproven|not proven/i.test(String(c.detail));
   // Today's runs used up (or this visitor's): the server returns its most recent successful run, marked, with its time
-  const replayNote = (j) => (j && j.replay ? `<p class="summary muted">↺ Today's demo runs are used up${j.replay.reason === "per_ip_limit" ? " for you" : ""}, so this is the most recent run, from ${esc(String(j.replay.at).replace("T", " ").slice(0, 16))} UTC. Every link below opens on-chain.</p>` : "");
+  const replayNote = (j) => (j && j.replay ? `<p class="summary bad">↺ Not a new run: ${j.replay.reason === "per_ip_limit" ? "your demo runs for this hour are used up" : "today's demo runs are used up"}, so this is the most recent ${j.replay.asset ? esc(j.replay.asset) + " " : ""}run, from ${esc(String(j.replay.at).replace("T", " ").slice(0, 16))} UTC${j.replay.asset ? "; the call's text stays hidden until its reveal" : ""}. Every link below opens on-chain.</p>` : "");
   // While a demo runs: the step it is probably on, and the seconds so far (the server answers once, at the end)
   function ticker(out, phases) {
     const t0 = Date.now();
@@ -313,7 +338,7 @@
       if (j.seller_checked_buyer) { lines.push(step(true, `The seller checked us back: agent #${j.seller_checked_buyer.token_id}`, j.seller_checked_buyer.checked)); show(); await sleep(350); }
       if (j.status !== 200) { lines.push(step(false, `Seller answered HTTP ${j.status}`, j.error)); show(); return; }
       lines.push(`<li class="ok">✅ Paid 1 testnet CCD: <a class="mono" href="${esc(j.payment_tx)}" target="_blank" rel="noopener">payment transaction</a></li>`); show(); await sleep(350);
-      lines.push(`<li class="ok">✅ Received the call: <span class="mono">${esc(j.canonical)}</span></li>`); show(); await sleep(350);
+      lines.push(j.canonical ? `<li class="ok">✅ Received the call: <span class="mono">${esc(j.canonical)}</span></li>` : `<li class="muted">The call's text is not shown in a replay (it stays paid until its reveal); its commitment is <span class="mono">${esc(String(j.commitment).slice(0, 16))}…</span></li>`); show(); await sleep(350);
       lines.push(`<li class="muted">Now your browser checks it: SHA-256 of the call, the commit transaction on Concordium, and when it was committed…</li>`); show();
       const onchain = await get(`/onchain/${j.anchor_tx}`);
       const browserChecks = await check(j.commitment, onchain, j.canonical);
@@ -322,7 +347,7 @@
         ? `<p class="summary ok">✅ Verified: the seller passed every check before we signed, we paid 1 testnet CCD (${txa(j.payment_tx, "payment")}), and the call we got is exactly what was committed on Concordium before its outcome.</p>`
         : `<p class="summary bad">❌ The call does not match its on-chain commitment.</p>`;
       out.innerHTML = replayNote(j) + head + `<details><summary class="small muted">Every step (${lines.length - 1 + browserChecks.length})</summary><ul class="checks">${lines.slice(0, -1).join("")}</ul><p class="mono small">Committed in <a href="${esc(j.commit_tx_url)}" target="_blank" rel="noopener">${esc(j.anchor_tx)}</a></p>` + render(browserChecks) + `</details>`;
-      $("demoLeft").textContent = `(${j.left_today} demo purchases left today, UTC.)`;
+      if (j.left_today !== null && j.left_today !== undefined) $("demoLeft").textContent = `(${j.left_today} demo purchases left today, UTC.)`;
     } catch (e) {
       out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;
     } finally {
@@ -359,7 +384,7 @@
       const j = await readJson(r);
       if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       const lines = [];
-      const show = () => (out.innerHTML = `<ul class="checks">${lines.join("")}</ul>`);
+      const show = () => (out.innerHTML = replayNote(j) + `<ul class="checks">${lines.join("")}</ul>`);
       for (const f of j.refusals || []) {
         lines.push(step(f.refused, `Refused ${f.why} (#${f.agent})`, f.refused ? `${f.code} ${f.error} · read-only, nothing sent` : "the contract would have accepted it"));
         show(); await sleep(300);
@@ -372,7 +397,7 @@
       if (!j.ok) { lines.push(step(false, "Release was refused", `${j.release.code} ${j.release.error}`)); show(); return; }
       const t = (j.release.transfers || [])[0];
       lines.push(step(j.paid_recorded_wallet, `3 · The contract paid ${t ? Number(t.micro_ccd) / 1e6 : "?"} CCD to ${acct(t && t.to)}${j.paid_recorded_wallet ? ", the wallet it recorded at payment" : ", NOT the recorded wallet"}`)); show();
-      lines.push(`<li class="muted">${txa(j.release.tx, "release transaction")} · escrow state now <b>${esc(j.after ? j.after.state : "?")}</b> · module <span class="mono">${esc(String(j.module).slice(0, 12))}…</span> (verified build) · ${Math.round(j.ms / 1000)} s</li>`); show();
+      lines.push(`<li class="muted">${txa(j.release.tx, "release transaction")} · escrow state now <b>${esc(j.after ? j.after.state : "?")}</b> · module <span class="mono">${esc(String(j.module).slice(0, 12))}…</span> (verified build)${j.ms ? ` · ${Math.round(j.ms / 1000)} s` : ""}</li>`); show();
       if (j.signal_purchase) {
         const sp = j.signal_purchase, sig = sp.signal || {};
         if (j.delivered) {
@@ -381,7 +406,7 @@
         } else lines.push(step(false, "The signal was not collected yet", `${sp.error || sp.status}: ${sp.message || sp.detail || ""}`));
         show();
       }
-      $("escrowLeft").textContent = `(${j.left_today} escrow demos left today, UTC.)`;
+      if (j.left_today !== null && j.left_today !== undefined) $("escrowLeft").textContent = `(${j.left_today} escrow demos left today, UTC.)`;
     } catch (e) {
       out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;
     } finally {

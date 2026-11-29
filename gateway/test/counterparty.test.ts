@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { badgeTokenAddress, summarize, verifySeller, type RegistryCall } from "../src/counterparty.ts";
+import { badgeTokenAddress, cardHostIsPublic, isPrivateAddress, summarize, verifySeller, type RegistryCall } from "../src/counterparty.ts";
 
 const TOKEN = "JyP9UWYKh54TD2MUJDfqC";
 const OWNER = "4dNMXmNKa2i5hvABfbRJ6NebGopaWSPNmMrbvroSzgJF5wjUNt";
@@ -37,7 +37,7 @@ function world(w: World = {}) {
     if (url === "https://cards.test/agent-card.json") return new Response(card);
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
-  return { registry, fetch: f };
+  return { registry, fetch: f, hostCheck: async () => {} };
 }
 
 const run = (w: World = {}, payTo = WALLET) => verifySeller({ gateway: "https://seller.test", payTo, ...world(w) });
@@ -178,4 +178,10 @@ test("EVM payTo: the CIS-8 check replaces payTo = agentWallet and receives the o
   assert.equal(thrown.ok, false);
   // Without the CIS-8 check, an EVM address of course does not equal agentWallet
   assert.equal((await run({}, evm)).ok, false);
+});
+
+test("card hosts: IPv6 multicast is private; a name public DNS does not answer for is refused", async () => {
+  assert.equal(isPrivateAddress("ff02::1"), true);
+  assert.equal(isPrivateAddress("ff05::2"), true);
+  await assert.rejects(cardHostIsPublic("https://no-such-host.invalid/agent-card.json"), /could not resolve|not public/);
 });

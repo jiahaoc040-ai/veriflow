@@ -84,6 +84,8 @@ export async function verifySeller(opts: {
   payToCheck?: (agent: { owner?: string; wallet?: string; externalRef?: AgentOnChain["externalRef"] | undefined }) => Promise<Check>;
   /** Tests only: allow an Agent Card at http://127.0.0.1 or http://localhost */
   allowLocalHttpCards?: boolean;
+  /** Tests only: replaces the public-DNS check of the card's host (test hosts like cards.test do not resolve) */
+  hostCheck?: (url: string) => Promise<void>;
 }): Promise<SellerVerdict> {
   const f = opts.fetch ?? fetch;
   const network = opts.network ?? NET.name;
@@ -170,7 +172,7 @@ export async function verifySeller(opts: {
     if (problems.length > 0) throw new Error("skipped: the agent record could not be confirmed (see check 2)");
     if (!rec.agent_uri) throw new Error("no agent_uri on-chain");
     cardUrlAllowed(rec.agent_uri, opts.allowLocalHttpCards === true);
-    if (opts.allowLocalHttpCards !== true) await cardHostIsPublic(rec.agent_uri);
+    if (opts.allowLocalHttpCards !== true) await (opts.hostCheck ?? cardHostIsPublic)(rec.agent_uri);
     const r = await f(rec.agent_uri, { redirect: "error", signal: AbortSignal.timeout(10_000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const sha = createHash("sha256").update(await readCapped(r, MAX_CARD_BYTES)).digest("hex");
@@ -216,7 +218,7 @@ export function isPrivateAddress(host: string): boolean {
   if (/^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|198\.1[89]\.|2(2[4-9]|[3-5]\d)\.)/.test(h)) return true;
   if (!h.includes(":")) return false;
   // unique-local, link-local, site-local; IPv4-mapped and IPv4-compatible; NAT64 (64:ff9b::/96 and 64:ff9b:1::/48), which can reach IPv4 inside
-  return /^(fc|fd|fe[89a-f])/.test(h) || h.startsWith("::ffff:") || /^::[0-9a-f.]+(:[0-9a-f]+)?$/.test(h) || h.startsWith("64:ff9b:");
+  return /^(fc|fd|fe[89a-f]|ff)/.test(h) || h.startsWith("::ffff:") || /^::[0-9a-f.]+(:[0-9a-f]+)?$/.test(h) || h.startsWith("64:ff9b:");
 }
 
 /**
@@ -235,20 +237,21 @@ export function cardUrlAllowed(url: string, allowLocalHttp = false): void {
 
 /**
  * A host name in an on-chain agent_uri must not resolve to a private address either (the owner can point its name anywhere).
- * A name that does not resolve is left to the fetch, which then fails. (DNS can still change between this lookup and the fetch.)
+ * A name that does not resolve publicly is refused. (DNS can still change between this lookup and the fetch.)
  */
-export async function cardHostIsPublic(url: string, strict = false): Promise<void> {
+export async function cardHostIsPublic(url: string): Promise<void> {
   const host = new URL(url).hostname.replace(/^\[|\]$/g, "");
   if (/^[\d.]+$/.test(host) || host.includes(":")) return; // literals were checked by cardUrlAllowed
   // c-ares with a short timeout, not getaddrinfo: a name server that never answers must not tie up libuv's small thread pool.
   // A name that does not resolve is refused (it used to be left to the fetch). Outside review
   const { Resolver } = await import("node:dns/promises");
-  const r = new Resolver({ timeout: 2000, tries: 1 });
+  const r = new Resolver({ timeout: 2000, tries: 2 });
   const [a, b] = await Promise.allSettled([r.resolve4(host), r.resolve6(host)]);
   const addrs = [...(a.status === "fulfilled" ? a.value : []), ...(b.status === "fulfilled" ? b.value : [])];
   if (addrs.some((x) => isPrivateAddress(x))) throw new Error("host is not public");
-  // strict (a URL a visitor typed): a name that does not resolve is refused too; otherwise the fetch itself fails on it
-  if (strict && !addrs.length) throw new Error("host is not public");
+  // A name public DNS does not answer for is refused: the fetch would resolve it again through getaddrinfo, which also
+  // reads /etc/hosts (e.g. ip6-localhost) and could land on a private address. Fail closed: no card, no payment
+  if (!addrs.length) throw new Error(`could not resolve host ${host}`);
 }
 
 /** Same Concordium account, aliases included; false for anything that is not an account address */

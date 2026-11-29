@@ -95,7 +95,9 @@ export function mountRemoteMcp(app: Express, opts: { selfUrl: string; publicUrl:
 
   app.post("/mcp", async (req: Request, res: Response) => {
     // One JSON-RPC message per request: a batch would run up to 100 calls behind one rate-limit count (MCP 2025-06-18 has no batches)
-    if (Array.isArray(req.body)) return res.status(400).json({ jsonrpc: "2.0", error: { code: -32600, message: "batches are not accepted: one JSON-RPC message per request" }, id: null });
+    // Anything express.json did not parse into one object is refused here: otherwise the SDK reads the raw stream itself
+    // (e.g. a Content-Type that only it accepts), and a batch or a 4 MiB body would get past this check
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) return res.status(400).json({ jsonrpc: "2.0", error: { code: -32600, message: "one JSON-RPC object per request, sent as Content-Type: application/json; batches are not accepted" }, id: null });
     const server = build(opts.clientOf?.(req) ?? req.ip ?? "unknown");
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => {

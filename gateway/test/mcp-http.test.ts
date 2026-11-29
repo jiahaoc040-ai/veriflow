@@ -101,4 +101,7 @@ test("hosted MCP: check_seller passes the seller URL, network and option to the 
   // A JSON-RPC batch is refused outright: it would run many calls behind one rate-limit count
   const batch = await fetch(mcpUrl, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify([{ jsonrpc: "2.0", id: 1, method: "tools/list" }, { jsonrpc: "2.0", id: 2, method: "tools/list" }]) });
   assert.equal(batch.status, 400);
+  // ...also when the Content-Type is one express.json skips but the SDK would accept (body left unparsed)
+  const odd = await fetch(mcpUrl, { method: "POST", headers: { "content-type": "text/plain", accept: "application/json, text/event-stream" }, body: JSON.stringify([{ jsonrpc: "2.0", id: 1, method: "tools/list" }]) });
+  assert.equal(odd.status, 400);
 });

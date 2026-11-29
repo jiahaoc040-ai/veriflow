@@ -58,6 +58,8 @@ export type GuardDeps = {
   evmNetworks?: string[];
   /** Tests only: allow Agent Cards on http://127.0.0.1 */
   allowLocalHttpCards?: boolean;
+  /** Tests only: replaces the public-DNS check of the card's host */
+  hostCheck?: (url: string) => Promise<void>;
   fetch?: typeof fetch;
 };
 
@@ -144,6 +146,7 @@ export async function checkSellerFor(
     expectBadge: named.includes("|") ? named.split("|")[1] || undefined : undefined,
     payToCheck: evm ? deps.evmPayToCheck!(req) : undefined,
     allowLocalHttpCards: deps.allowLocalHttpCards,
+    hostCheck: deps.hostCheck,
   });
   const out: GuardVerdict = { ...base, origin };
   // vet402 records testnet only: on another network its answer would be about a different agent with the same number

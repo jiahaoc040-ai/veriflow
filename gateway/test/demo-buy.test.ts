@@ -43,7 +43,10 @@ test("limits: unknown asset, per visitor per hour, site-wide per day, one at a t
   assert.equal((await post(s.url)).status, 200);
   const third = await post(s.url); // third from the same visitor this hour: no new purchase, the last run is shown again, marked
   assert.equal(third.status, 200);
-  assert.equal((await third.json()).replay.reason, "per_ip_limit");
+  const tj = await third.json();
+  assert.equal(tj.replay.reason, "per_ip_limit");
+  assert.equal(tj.canonical, null); // the call's text stays paid content until its reveal
+  assert.equal(tj.ms, undefined);
   const other = (ip: string) => fetch(`${s.url}/demo/buy`, { method: "POST", headers: { "content-type": "application/json", "x-test-ip": ip }, body: JSON.stringify({ asset: "BTC" }) });
   assert.equal((await other("b")).status, 200);
   const r = await other("c");

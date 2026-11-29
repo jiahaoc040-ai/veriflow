@@ -492,7 +492,15 @@ async function refreshOperatorBalance() {
     if (operator.low) console.warn(`operator ${operator.account} balance ${ccd} CCD is below ${MIN_OPERATOR_CCD} CCD — top up from the testnet faucet`);
   } catch (e) {
     console.warn(`operator balance check failed: ${e instanceof Error ? e.message : String(e)}`);
+    // Not known yet (e.g. the node was unreachable at start-up): try again soon instead of pausing for 10 minutes
+    if (operator.balance_ccd === null) setTimeout(refreshOperatorBalance, 30_000).unref();
   }
+}
+/** The fee an anchoring is about to spend comes off the cached balance at once, so a burst between two reads cannot overspend the reserve */
+function operatorCanSpend(min: number, fee = 6): boolean {
+  if (operator.balance_ccd === null || operator.balance_ccd - fee < min) return false;
+  operator.balance_ccd -= fee;
+  return true;
 }
 
 // Per-payment re-check records: payment tx -> the registerData transaction that records it (also decodable from the chain alone)
@@ -508,7 +516,7 @@ function recordRecheck(rawTx: string, payer: string) {
   const day = new Date().toISOString().slice(0, 10);
   if (recheckDay.day !== day) Object.assign(recheckDay, { day, n: 0 });
   if (recheckDay.n >= RECHECK_PER_DAY) return console.warn(`re-check record for ${paymentTx} skipped: ${RECHECK_PER_DAY} already today`);
-  if (operator.balance_ccd === null || operator.balance_ccd < RECHECK_MIN_CCD) return console.warn(`re-check record for ${paymentTx} skipped: operator balance ${operator.balance_ccd} CCD < ${RECHECK_MIN_CCD}`);
+  if (!operatorCanSpend(RECHECK_MIN_CCD)) return console.warn(`re-check record for ${paymentTx} skipped: operator balance ${operator.balance_ccd} CCD would fall below ${RECHECK_MIN_CCD}`);
   recheckDay.n++;
   eligibility.anchorRecheck(paymentTx, payer).then((r) => {
     if (!r) return console.warn(`re-check record for ${paymentTx}: ${payer} has no eligibility record`);
@@ -632,9 +640,18 @@ app.use(
     : escrowDemoDisabledRouter(),
 );
 
-app.post("/eligibility/challenge", limitChallenge, async (req, res) => {
-  // Each challenge anchors on-chain from the operator account, which also commits the daily calls: never below the reserve
-  if (operator.balance_ccd === null || operator.balance_ccd < CHALLENGE_MIN_CCD) return res.status(503).json({ error: "anchoring_paused", message: "Verification is paused for a moment (the anchoring account is being topped up). Try again later." });
+// Each challenge anchors on-chain from the operator account, which also commits the daily calls: never below the reserve.
+// Checked before the rate limiter, so a paused service does not use up a visitor's allowance
+const challengeFunds: express.RequestHandler = (_req, res, next) => {
+  if (operator.balance_ccd === null) {
+    void refreshOperatorBalance();
+    return res.status(503).json({ error: "balance_unknown", message: "The server could not read its anchoring account's balance yet. Try again in a minute." });
+  }
+  if (operator.balance_ccd - 6 < CHALLENGE_MIN_CCD) return res.status(503).json({ error: "anchoring_paused", message: "Verification is paused: the anchoring account is below its reserve for the daily on-chain record. Try again later." });
+  next();
+};
+app.post("/eligibility/challenge", challengeFunds, limitChallenge, async (req, res) => {
+  if (!operatorCanSpend(CHALLENGE_MIN_CCD)) return res.status(503).json({ error: "anchoring_paused", message: "Verification is paused: the anchoring account is below its reserve for the daily on-chain record. Try again later." });
   try {
     const r = await eligibility.challenge(String(req.body?.account ?? ""));
     console.log(`verification request anchored (VRA) ${r.requestAnchorTx}`);
@@ -681,6 +698,7 @@ const sellerInFlight = new Map<string, Promise<unknown>>();
 const sellerCheckPerVisitor = new RateLimiter(6, 60_000);
 const sellerCheckSiteWide = new RateLimiter(60, 60_000);
 let sellerChecksRunning = 0;
+const sellerChecksByClient = new Map<string, number>();
 const OWN_HOSTS = new Set([PUBLIC_URL, SELF_URL].map((u) => { try { return new URL(u).host.toLowerCase(); } catch { return ""; } }));
 const CHECK_NOTE = "Holds only for the payment terms in `asks` (payTo, amount, asset, network). Before paying, compare them with the 402 your own client received: a seller can answer differently to different callers.";
 async function runSellerCheck(url: string, init: RequestInit, network: "testnet" | "mainnet", payNetwork?: string) {
@@ -706,7 +724,8 @@ mountRemoteMcp(app, {
     cardUrlAllowed(rawUrl);
     const u = new URL(rawUrl);
     u.hash = "";
-    if (OWN_HOSTS.has(u.host.toLowerCase())) throw new Error("check another seller: this server does not check itself (use VeriFlow's /guard/check/veriflow)");
+    const hostKey = u.hostname.replace(/\.$/, "").toLowerCase() + (u.port ? `:${u.port}` : "");
+    if (OWN_HOSTS.has(hostKey)) throw new Error("check another seller: this server does not check itself (use VeriFlow's /guard/check/veriflow)");
     const url = u.href;
     const key = JSON.stringify([url, init.method, init.body ?? "", network, payNetwork ?? ""]);
     const hit = sellerChecks.get(key);
@@ -716,13 +735,16 @@ mountRemoteMcp(app, {
     }
     const running = sellerInFlight.get(key);
     if (running) return running;
+    // Concurrency first, so a request turned away as busy does not use up the visitor's or the site's allowance
+    if ((sellerChecksByClient.get(client) ?? 0) >= 1) throw new Error("you already have a seller check running; wait for it to finish");
+    if (sellerChecksRunning >= 2) throw new Error("two seller checks are already running; try again in a few seconds");
     if (!sellerCheckPerVisitor.take(client)) throw new Error("at most 6 seller checks a minute per visitor");
     if (!sellerCheckSiteWide.take("all")) throw new Error("this server is busy checking sellers; try again in a minute");
-    if (sellerChecksRunning >= 2) throw new Error("two seller checks are already running; try again in a few seconds");
     sellerChecksRunning++;
+    sellerChecksByClient.set(client, (sellerChecksByClient.get(client) ?? 0) + 1);
     const job = (async () => {
       try {
-        await cardHostIsPublic(url, true);
+        await cardHostIsPublic(url);
         const body = await runSellerCheck(url, init, network, payNetwork);
         return body;
       } catch (e) {
@@ -737,10 +759,14 @@ mountRemoteMcp(app, {
       sellerChecks.set(key, { at: Date.now(), body, ok: true });
       return body;
     } catch (e) {
-      sellerChecks.set(key, { at: Date.now(), body: e instanceof Error ? e.message : String(e), ok: false });
+      const msg = e instanceof Error ? e.message : String(e);
+      // A DNS hiccup is not remembered: the next visitor asks again
+      if (!/could not resolve host/.test(msg)) sellerChecks.set(key, { at: Date.now(), body: msg, ok: false });
       throw e;
     } finally {
       sellerChecksRunning--;
+      const n = (sellerChecksByClient.get(client) ?? 1) - 1;
+      if (n <= 0) sellerChecksByClient.delete(client); else sellerChecksByClient.set(client, n);
       sellerInFlight.delete(key);
       while (sellerChecks.size > 500) sellerChecks.delete(sellerChecks.keys().next().value as string);
     }

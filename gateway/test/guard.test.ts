@@ -20,6 +20,7 @@ function deps(o: { verdict?: string; repDown?: boolean; wallet?: string } = {}) 
   const node: AgentOnChain = { tokenId: "990", owner: OWNER, agentUri: "https://seller.test/.well-known/agent-card.json", metadataHash: sha(CARD), wallet: o.wallet ?? WALLET, status: "Active" } as AgentOnChain;
   const d: GuardDeps = {
     registryNetwork: "testnet",
+    hostCheck: async () => {},
     concordiumNetwork: NET,
     registryAddress: "12802.0",
     registry: async (name) => {
