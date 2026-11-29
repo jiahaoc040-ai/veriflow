@@ -45,6 +45,13 @@ export type EscrowSaleOptions = {
   checkBuyer?: SaleBuyerCheck;
   /** The buyer's current audit record (VAA) transaction, to link the one named in the memo at delivery */
   proofOf?: (account: string) => string | undefined;
+  /** For buyers who sign with their own wallet in the browser: the page cannot read the chain or dry-run calls itself */
+  wallet?: {
+    config: () => Promise<{ index: string; subindex: string; schema: string }>;
+    /** Energy for a call from this account (dry run), or the contract's reason it would reject it */
+    energy: (buyer: string, entry: "pay" | "release", tokenOrId: bigint, minutes: number, memo: string, microCcd: bigint) => Promise<{ ok: true; energy: bigint } | { ok: false; code?: number; error: string }>;
+    find: (buyer: string, memo: string) => Promise<bigint | null>;
+  };
   quoteTtlMs?: number;
   deliverWindowMs?: number;
   now?: () => number;
@@ -62,6 +69,8 @@ export type Quote = {
   claim_token: string;
   pay_before: string;
   buyer_proof?: { audit_record_tx: string; in_memo: string };
+  /** For a browser wallet: the energy limit the pay needs (from a dry run as this buyer), and the parameter as JSON for the schema */
+  wallet?: { pay_energy: string; pay_parameters: { token_id: number; window_minutes: number; memo: string } } | { error: string; code: number | null };
   pay_to_recorded_by_contract: string;
   steps: string[];
 };
@@ -80,7 +89,7 @@ export function escrowSale(o: EscrowSaleOptions) {
   const claimOf = (memo: string, buyer: string) => createHmac("sha256", secret).update(`${memo}|${buyer}`).digest("hex").slice(0, 32);
   const sameToken = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-  async function quote(assetIn: string, buyer: string): Promise<{ ok: true; quote: Quote } | { ok: false; status: number; error: string; message: string }> {
+  async function quote(assetIn: string, buyer: string, wantWallet = false): Promise<{ ok: true; quote: Quote } | { ok: false; status: number; error: string; message: string }> {
     const asset = assetIn.toUpperCase();
     if (!ASSET.test(asset)) return { ok: false, status: 400, error: "bad_asset", message: "asset: 2–10 letters, e.g. BTC" };
     if (!o.isAccount(buyer)) return { ok: false, status: 400, error: "bad_buyer", message: "buyer: the Concordium account that will pay into the escrow" };
@@ -91,8 +100,16 @@ export function escrowSale(o: EscrowSaleOptions) {
       proofRef = c.proofRef && /^[0-9a-f]{64}$/.test(c.proofRef) ? c.proofRef : undefined;
     }
     const payBefore = now() + ttl;
+    // (the memo below is built from this time)
     // The memo carries the buyer's proof record, so the payment transaction itself names the zero-knowledge check it relied on
     const memo = `vf1:${asset}:${Math.floor(payBefore / 1000).toString(36)}:${randomBytes(4).toString("hex")}${proofRef ? `:${proofRef.slice(0, 16)}` : ""}`;
+    let walletPart: Quote["wallet"];
+    if (o.wallet && wantWallet) {
+      const e = await o.wallet.energy(buyer, "pay", o.tokenId, minutes, memo, o.priceMicroCcd);
+      walletPart = e.ok
+        ? { pay_energy: e.energy.toString(), pay_parameters: { token_id: Number(o.tokenId), window_minutes: minutes, memo } }
+        : { error: e.error, code: e.code ?? null };
+    }
     return {
       ok: true,
       quote: {
@@ -105,6 +122,7 @@ export function escrowSale(o: EscrowSaleOptions) {
         claim_token: claimOf(memo, buyer),
         pay_before: new Date(payBefore).toISOString(),
         ...(proofRef ? { buyer_proof: { audit_record_tx: proofRef, in_memo: proofRef.slice(0, 16) } } : {}),
+        ...(walletPart ? { wallet: walletPart } : {}),
         pay_to_recorded_by_contract: "the agentWallet CIS-8004 names for this token id when you pay; this server does not choose it",
         steps: [
           `pay: call ${o.contract} pay(token_id, minutes, memo) from ${buyer} with ${Number(o.priceMicroCcd) / 1e6} CCD attached, before pay_before`,
@@ -183,7 +201,7 @@ export function escrowSale(o: EscrowSaleOptions) {
   router.get("/escrow-sale/:asset/quote", async (req, res) => {
     if (limited(perIpQuote, req, res)) return;
     try {
-      const q = await quote(String(req.params.asset), String(req.query.buyer ?? ""));
+      const q = await quote(String(req.params.asset), String(req.query.buyer ?? ""), req.query.wallet === "1");
       if (!q.ok) return res.status(q.status).json({ error: q.error, message: q.message });
       res.json(q.quote);
     } catch (e) {
@@ -203,6 +221,36 @@ export function escrowSale(o: EscrowSaleOptions) {
       res.status(502).json({ error: "delivery_failed", message: "The escrow could not be read right now. Your purchase is not lost: ask again with the same escrow_id and claim_token." });
     }
   });
+
+  // Browser wallet support: the contract, its schema, and finding the escrow a pay created
+  if (o.wallet) {
+    const w = o.wallet;
+    let cfg: Promise<{ index: string; subindex: string; schema: string }> | undefined;
+    router.get("/escrow-sale/wallet-config", async (_req, res) => {
+      try {
+        const c = await (cfg ??= w.config().catch((e) => { cfg = undefined; throw e; }));
+        res.json({ contract: { index: c.index, subindex: c.subindex }, name: "veriflow_escrow", schema: c.schema, token_id: o.tokenId.toString(), price_micro_ccd: o.priceMicroCcd.toString(), explorer: o.explorer });
+      } catch (e) {
+        log(`wallet config failed: ${e instanceof Error ? e.message : e}`);
+        res.status(502).json({ error: "config_failed", message: "Could not read the escrow contract right now." });
+      }
+    });
+    router.get("/escrow-sale/:asset/find", async (req, res) => {
+      if (limited(perIpDeliver, req, res)) return;
+      const buyer = String(req.query.buyer ?? ""), memo = String(req.query.memo ?? "");
+      if (!o.isAccount(buyer) || !MEMO.test(memo)) return res.status(400).json({ error: "bad_request", message: "buyer and memo from the quote" });
+      try {
+        const id = await w.find(buyer, memo);
+        if (id === null) return res.status(404).json({ error: "not_found_yet", message: "No escrow with this memo from this account yet (the pay may still be finalizing)." });
+        const e = await o.readEscrow(id);
+        const rel = e?.state === "Held" ? await w.energy(buyer, "release", id, 0, "", 0n) : null;
+        res.json({ escrow_id: id.toString(), state: e?.state ?? null, release_energy: rel && rel.ok ? rel.energy.toString() : null, release_error: rel && !rel.ok ? rel.error : null });
+      } catch (e) {
+        log(`escrow find failed: ${e instanceof Error ? e.message : e}`);
+        res.status(502).json({ error: "find_failed", message: "Could not read the escrow contract right now; try again." });
+      }
+    });
+  }
 
   return { quote, deliver, router };
 }

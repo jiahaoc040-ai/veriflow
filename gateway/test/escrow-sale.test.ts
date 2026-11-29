@@ -131,3 +131,36 @@ test("the memo names the buyer's proof record, and the delivered payment links i
   assert.equal((d.body.payment as any).buyer_proof_in_memo, "70df5beb00000000");
   assert.equal((d.body.payment as any).buyer_proof_record, `https://x/transaction/${VAA}`);
 });
+
+test("wallet buyers: quote carries the pay energy and JSON parameters; find returns the escrow and the release energy", async () => {
+  const express = (await import("express")).default;
+  const escrows = new Map<bigint, EscrowRecord>();
+  const calls: string[] = [];
+  const sale = escrowSale({
+    contract: "<13171,0>", explorer: "https://x", tokenId: 1313n, payTo: SELLER, priceMicroCcd: 1_000_000n, secret: Buffer.from("s"),
+    readEscrow: async (id) => escrows.get(id) ?? null,
+    serveSignal: async () => ({ status: 200, body: {} }),
+    isAccount: (a) => a.length === 50,
+    wallet: {
+      config: async () => ({ index: "13171", subindex: "0", schema: "AAEC" }),
+      energy: async (_b, entry, x) => { calls.push(`${entry} ${x}`); return { ok: true, energy: entry === "pay" ? 4000n : 3000n }; },
+      find: async (_b, memo) => { for (const [id, e] of escrows) if (e.memo === memo) return id; return null; },
+    },
+  });
+  const app = express(); app.use(express.json()); app.use(sale.router);
+  const srv = await new Promise<any>((ok) => { const s = app.listen(0, () => ok(s)); });
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  const cfg = await (await fetch(`${url}/escrow-sale/wallet-config`)).json();
+  assert.equal(cfg.schema, "AAEC");
+  assert.equal(cfg.contract.index, "13171");
+  const q = await (await fetch(`${url}/escrow-sale/BTC/quote?buyer=${BUYER}&wallet=1`)).json();
+  assert.equal(q.wallet.pay_energy, "4000");
+  assert.deepEqual(q.wallet.pay_parameters, { token_id: 1313, window_minutes: 10, memo: q.memo });
+  assert.equal((await fetch(`${url}/escrow-sale/BTC/find?buyer=${BUYER}&memo=${encodeURIComponent(q.memo)}`)).status, 404);
+  escrows.set(12n, { buyer: BUYER, tokenId: "1313", amountMicroCcd: 1_000_000n, paidAt: new Date(), claimAfter: new Date(), walletAtPay: SELLER, state: "Held", paidTo: null, memo: q.memo });
+  const f = await (await fetch(`${url}/escrow-sale/BTC/find?buyer=${BUYER}&memo=${encodeURIComponent(q.memo)}`)).json();
+  srv.close();
+  assert.equal(f.escrow_id, "12");
+  assert.equal(f.release_energy, "3000");
+  assert.deepEqual(calls, ["pay 1313", "release 12"]);
+});

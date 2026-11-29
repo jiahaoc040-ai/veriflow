@@ -170,6 +170,28 @@ export async function escrowRead(grpc: Grpc, contract: ContractAddress.Type, id:
   return decodeEscrow(Buffer.from(ReturnValue.toHexString(r.returnValue), "hex"));
 }
 
+/**
+ * What a call from `invoker` would use, for a wallet that signs it itself: energy limit from a dry run (or the contract's
+ * reject code). Used by the "buy with your own wallet" page, which cannot dry-run on its own
+ */
+export async function escrowEnergyFor(grpc: Grpc, contract: ContractAddress.Type, invoker: AccountAddress.Type, entry: string, param: Buffer, microCcd: bigint): Promise<{ ok: true; energy: bigint } | { ok: false; code?: number; error: string }> {
+  const r = await grpc.invokeContract({ contract, invoker, method: method(entry), parameter: asParam(param), amount: CcdAmount.fromMicroCcd(microCcd) });
+  if (r.tag !== "success") {
+    const code = rejectCode(r);
+    return { ok: false, code, error: code !== undefined ? errorName(code) : "dry_run_failed" };
+  }
+  return { ok: true, energy: energyLimit(r.usedEnergy.value, 60_000) };
+}
+
+/** The contract module's embedded schema (base64), which a wallet needs to show and serialize the parameters */
+export async function escrowSchemaBase64(grpc: Grpc, contract: ContractAddress.Type): Promise<string> {
+  const { getEmbeddedModuleSchema } = await import("@concordium/web-sdk");
+  const info = await grpc.getInstanceInfo(contract);
+  const schema = await getEmbeddedModuleSchema(await grpc.getModuleSource(info.sourceModule));
+  if (!schema) throw new Error("the escrow module has no embedded schema");
+  return Buffer.from(schema.buffer).toString("base64");
+}
+
 /** The escrow id a successful pay created: the contract logs nothing else we need, so read it back by buyer + memo among the newest ids */
 export async function escrowIdOf(grpc: Grpc, contract: ContractAddress.Type, buyer: string, memo: string, lookBack = 10n): Promise<bigint | null> {
   const { nextId } = await escrowNextId(grpc, contract);

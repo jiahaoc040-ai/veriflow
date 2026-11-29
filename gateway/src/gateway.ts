@@ -40,7 +40,7 @@ import { mountA2A } from "./a2a.js";
 import { RateLimiter, clientKey, inlineScriptHashes, isSelfCall, publicMessage, rateLimit, scrubDetail, securityHeaders, trustProxySetting, visitorIp } from "./security.js";
 import { demoBuyRouter, demoDisabledRouter, postgresCounter } from "./demo-buy.js";
 import { escrowChain, escrowDemoDisabledRouter, escrowDemoRouter } from "./demo-escrow.js";
-import { EXPECTED_MODULE as ESCROW_MODULE, escrowRead, type EscrowRecord } from "./escrow.js";
+import { EXPECTED_MODULE as ESCROW_MODULE, encodePay, escrowEnergyFor, escrowIdOf, escrowRead, escrowSchemaBase64, escrowU64, type EscrowRecord } from "./escrow.js";
 import { escrowSale } from "./escrow-sale.js";
 import { guardPresetRouter } from "./guard-presets.js";
 import { checkSellerAt as pkgCheckSellerAt, concordiumGuardDeps as pkgGuardDeps, NETWORKS as PKG_NETWORKS } from "concordium-x402-guard";
@@ -295,8 +295,8 @@ if (trustProxy !== undefined) app.set("trust proxy", trustProxy);
 app.use(baselineLimit({ windowMs: 60_000, limit: Number(env("REQUESTS_PER_MIN", "300")), standardHeaders: "draft-8", legacyHeaders: false, skip: (req) => isSelfCall(req), keyGenerator: (req) => clientKey(visitorIp(req)) }));
 // sendFile sets Cache-Control: public, max-age=0 by default, which would override the no-store security header
 const NO_CACHE_FILE = { cacheControl: false, lastModified: false } as const;
-const pages = [new URL("../public/index.html", import.meta.url).pathname, new URL("../public/verify.html", import.meta.url).pathname];
-app.use(securityHeaders(inlineScriptHashes(pages), ["/verify"], inlineScriptHashes(pages, "style")));
+const pages = [new URL("../public/index.html", import.meta.url).pathname, new URL("../public/verify.html", import.meta.url).pathname, new URL("../public/buy.html", import.meta.url).pathname];
+app.use(securityHeaders(inlineScriptHashes(pages), ["/verify", "/buy"], inlineScriptHashes(pages, "style")));
 app.use(express.json({ limit: "256kb" }));
 
 // Rate limits: each challenge spends CCD on-chain, so it is the strictest; the site-wide cap cannot be bypassed by switching IPs
@@ -564,6 +564,11 @@ app.get("/health", limitRead, async (_req, res) => {
 // ── Buyer eligibility (Verify & Access) ─────────────────────
 const verifyPage = new URL("../public/verify.html", import.meta.url);
 app.get("/verify", limitRead, (_req, res) => res.sendFile(verifyPage.pathname, NO_CACHE_FILE));
+// Buy with your own wallet: the page and its bundled script (web/buy.ts → public/buy.js, npm run build:web)
+const buyPage = new URL("../public/buy.html", import.meta.url);
+const buyScript = new URL("../public/buy.js", import.meta.url);
+app.get("/buy", limitRead, (_req, res) => res.sendFile(buyPage.pathname, NO_CACHE_FILE));
+app.get("/buy.js", limitRead, (_req, res) => res.type("text/javascript").sendFile(buyScript.pathname, NO_CACHE_FILE));
 
 // Public dashboard (the browser recomputes hashes itself, no need to trust this server) and the Agent Card
 const dashboardPage = new URL("../public/index.html", import.meta.url);
@@ -608,7 +613,12 @@ const ESCROW_ON = !!ESCROW_CONTRACT && /^\d+$/.test(ESCROW_CONTRACT);
 // Selling the signal through that contract (escrow-sale.ts): the contract decides whether the money reaches #1313's wallet
 const sale = ESCROW_ON
   ? (() => {
-      let ready: Promise<{ read: (id: bigint) => Promise<EscrowRecord | null> }> | undefined;
+      type Reader = {
+        read: (id: bigint) => Promise<EscrowRecord | null>;
+        g: ReturnType<typeof createGrpc>;
+        c: import("@concordium/web-sdk").ContractAddress.Type;
+      };
+      let ready: Promise<Reader> | undefined;
       const reader = () =>
         (ready ??= (async () => {
           const { ContractAddress, ModuleReference } = await import("@concordium/web-sdk");
@@ -617,7 +627,7 @@ const sale = ESCROW_ON
           const mod = ModuleReference.toHexString((await g.getInstanceInfo(c)).sourceModule);
           const want = process.env.EXPECTED_ESCROW_MODULE ?? ESCROW_MODULE;
           if (mod !== want) throw new Error(`escrow <${ESCROW_CONTRACT},0> runs module ${mod}, expected ${want}`);
-          return { read: (id: bigint) => escrowRead(g, c, id) };
+          return { read: (id: bigint) => escrowRead(g, c, id), g, c };
         })().catch((e) => { ready = undefined; throw e; }));
       return escrowSale({
         contract: `<${ESCROW_CONTRACT},0>`,
@@ -636,6 +646,18 @@ const sale = ESCROW_ON
             }
           : undefined,
         proofOf: (account) => eligibility.status(account)?.auditAnchorTx,
+        wallet: {
+          config: async () => {
+            const r = await reader();
+            return { index: r.c.index.toString(), subindex: r.c.subindex.toString(), schema: await escrowSchemaBase64(r.g, r.c) };
+          },
+          energy: async (buyer, entry, tokenOrId, minutes, memo, micro) => {
+            const r = await reader();
+            const param = entry === "pay" ? encodePay(tokenOrId, minutes, memo) : escrowU64(tokenOrId);
+            return escrowEnergyFor(r.g, r.c, AccountAddress.fromBase58(buyer), entry, param, micro);
+          },
+          find: async (buyer, memo) => { const r = await reader(); return escrowIdOf(r.g, r.c, buyer, memo); },
+        },
         ipOf: ip,
       });
     })()

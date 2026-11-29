@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriFlow · Buy with your wallet</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1b1d1f; --muted:#6b7075; --line:#e3e3df; --accent:#1f6feb; --ok:#1a7f37; --bad:#cf222e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111315; --card:#1a1d20; --ink:#e8e8e6; --muted:#9aa0a6; --line:#2c3035; --accent:#4c8dff; --ok:#3fb950; --bad:#f85149; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:620px; margin:48px auto; padding:0 16px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .card h2 { font-size:14px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 12px; }
+  ul { margin:0; padding-left:20px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font:13px ui-monospace,monospace; }
+  .row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  button { padding:10px 16px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  #log { font:12px/1.6 ui-monospace,monospace; white-space:pre-wrap; color:var(--muted); margin:0; }
+  .result { font-weight:600; margin:0 0 8px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  code { font:12px ui-monospace,monospace; }
+  .links { font-size:13px; margin:0 0 8px; } .links a { color:var(--accent); }
+  .mono { font:12px ui-monospace,monospace; overflow-wrap:anywhere; }
+  .muted { color:var(--muted); }
+  #steps { list-style:none; padding:0; margin:0; } #steps li { margin:0 0 8px; overflow-wrap:anywhere; }
+  #steps li a, #signal a { color:var(--accent); }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+  button { min-height:44px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Buy a call with your own wallet</h1>
+  <p class="sub">Your Concordium Browser Wallet (testnet) pays 1 CCD into the escrow contract <span class="mono">&lt;13171,0&gt;</span> and releases it. The contract, not this server, checks the Agent Registry twice and pays only seller agent #1313's registered wallet; the server hands over the call after reading your escrow back from the contract. You sign two transactions; fees are yours (testnet CCD).</p>
+
+  <div class="card">
+    <h2>Before you start</h2>
+    <ul>
+      <li>A testnet account in the Concordium Browser Wallet (Chrome Web Store) with a few CCD (the wallet's faucet).</li>
+      <li>A current eligibility proof for that account: <a href="/verify">prove it here</a> first (adult, not in a restricted country; nothing else is revealed).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Buy</h2>
+    <div class="row"><button data-asset="BTC">Buy a BTC call</button><button data-asset="ETH" class="secondary">Buy an ETH call</button></div>
+    <div class="row" id="resume"></div>
+  </div>
+
+  <div class="card">
+    <h2>Steps</h2>
+    <ul id="steps"><li class="muted">Nothing yet.</li></ul>
+    <div id="signal"></div>
+  </div>
+  <p class="links"><a href="/">← VeriFlow</a></p>
+</main>
+<script type="module" src="/buy.js"></script>
+</body>
+</html>
