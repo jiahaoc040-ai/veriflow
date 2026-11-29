@@ -1,5 +1,7 @@
 # Try VeriFlow yourself
 
+**First reveals, 2026-11-29 08:31 UTC.** The calls committed on 2026-11-22 for 2026-11-21 are now public on `<13115,0>`, seven days after their commits: BTC `RISK_OFF` (momentum_e6 −260395) [`cc40300d…`](https://ccdexplorer.io/testnet/transaction/cc40300d71c0e889890140a34d3f8936907b0f66afb9482aa18ac5eb32c71be2), ETH `RISK_OFF` (momentum_e6 −294462) [`d23635e7…`](https://ccdexplorer.io/testnet/transaction/d23635e7a633b15c696bee30c08f2aa84eb9ba0e651938c00ac0aa18f1668ddb). Each reveal's text hashes to the commitment made a week earlier, and the contract checked the label against the sign of `momentum_e6`. The first score follows on 2026-11-30, when the scoring workflow can mark these against Binance's 2026-11-28 close.
+
 Each step says what to run, what you should see, and what that shows. You need Node.js 22 or newer for the `npm run` commands.
 
 - **Path A: about 10 minutes, no wallet.** Check a call that was really bought, against the chain and Binance. You need a terminal with `shasum`, `curl`, `python3` and `git`, and a browser. The commands use `shasum -a 256`; on Linux without `shasum`, replace it with `sha256sum`. **On Windows**, run them in Git Bash (installed with Git for Windows), not PowerShell; or skip steps 1–3 with the one-command check below, which works in any shell.

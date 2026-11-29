@@ -9,6 +9,8 @@
 
 Our own seller is the reference for the last two: it sells a BTC or ETH call, `RISK_ON` or `RISK_OFF`, from Binance's 30-day momentum, for 1 testnet CCD over x402, or 1 `EUDemo` (Concordium's allow-listed test euro, a Protocol-Level Token), or 1 `hh-VFUSD` (a PLT test dollar we issued ourselves), or 0.01 USDC on Base. The rule is deliberately simple and public. The product is the checks around it.
 
+**First reveals, 2026-11-29 08:31 UTC.** The calls committed on 2026-11-22 for 2026-11-21 are now public on `<13115,0>`, seven days after their commits: BTC `RISK_OFF` (momentum_e6 −260395) [`cc40300d…`](https://ccdexplorer.io/testnet/transaction/cc40300d71c0e889890140a34d3f8936907b0f66afb9482aa18ac5eb32c71be2), ETH `RISK_OFF` (momentum_e6 −294462) [`d23635e7…`](https://ccdexplorer.io/testnet/transaction/d23635e7a633b15c696bee30c08f2aa84eb9ba0e651938c00ac0aa18f1668ddb). Each reveal's text hashes to the commitment made a week earlier, and the contract checked the label against the sign of `momentum_e6`. The first score follows on 2026-11-30, when the scoring workflow can mark these against Binance's 2026-11-28 close.
+
 **Demo video (3 min): <https://youtu.be/UO6d-opQ56o>** · Live on testnet: <https://veriflow-yrhp.onrender.com> · Code (MIT): this repo
 
 ## Check it in 60 seconds
