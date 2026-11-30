@@ -148,6 +148,7 @@
     <div class="card metric"><div class="n" id="scored">–</div><div class="l" id="scoredLabel">first reveal</div></div>
     <div class="card metric"><div class="n" id="dups">–</div><div class="l" id="dupsLabel">asset-days with more than one commit on contract v2</div></div>
   </div>
+  <p class="small"><b>First score, 2026-11-30</b> (<a href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/history/2026-11-30T002108.633Z.json" target="_blank" rel="noopener">report</a>, <a href="https://github.com/jiahaoc040-ai/veriflow/actions/runs/46328351523" target="_blank" rel="noopener">run</a>): integrity 16/16 commits and 2/2 reveals, no failures. One scored day (the 2026-11-21 calls, held 7 days): both <code>RISK_OFF</code>, so 0 against −3.0019% for always holding. One day cannot be told apart from a constant; seven more days are pending. <a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2" target="_blank" rel="noopener">Latest report</a>.</p>
 
   <div class="card">
     <h2>On-chain commitments</h2>
@@ -228,7 +229,7 @@
         $("issued").textContent = tr.issued;
         if (tr.matured > 0) {
           $("scored").textContent = tr.matured;
-          $("scoredLabel").textContent = `calls past the ${tr.horizon_days}-day horizon, so revealable. Not a score: the anchored rule publishes one only once every call in its window is revealed (first v2 reveal 29 Nov)`;
+          $("scoredLabel").textContent = `calls past the ${tr.horizon_days}-day horizon, so revealable (the score covers only revealed calls; see below)`;
         } else {
           // Nothing has matured yet: show when the first call can be revealed instead of a bare 0
           firstReveal.then((d) => {
