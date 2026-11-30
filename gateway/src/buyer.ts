@@ -10,11 +10,18 @@
 import { NET } from "./network.js";
 import { createBuyerAgent } from "./agent.js";
 
+// npm run buyer -- BTC                         buy a call
+// npm run buyer -- check <seller URL> [mainnet] buy a pre-payment check of another seller
+const checkMode = process.argv[2] === "check";
 const asset = (process.argv[2] ?? "BTC").toUpperCase();
 const agent = createBuyerAgent();
+const path = checkMode
+  ? `/check?url=${encodeURIComponent(process.argv[3] ?? "")}${process.argv[4] === "mainnet" ? "&network=mainnet" : ""}`
+  : `/signal/${encodeURIComponent(asset)}`;
+if (checkMode && !/^https:\/\//.test(process.argv[3] ?? "")) throw new Error("usage: npm run buyer -- check <https seller URL> [mainnet]");
 
-console.log(`buyer ${agent.address}${agent.agentTokenId ? ` (agent #${agent.agentTokenId})` : ""} → ${agent.gateway}/signal/${asset}, paying in ${agent.payAsset}${agent.evmAddress ? ` on ${agent.payNetwork} from ${agent.evmAddress}` : ""}`);
-const r = await agent.buySignal(asset);
+console.log(`buyer ${agent.address}${agent.agentTokenId ? ` (agent #${agent.agentTokenId})` : ""} → ${agent.gateway}${path}, paying in ${agent.payAsset}${agent.evmAddress ? ` on ${agent.payNetwork} from ${agent.evmAddress}` : ""}`);
+const r = await agent.buyPath(path);
 if (r.sellerCheck) {
   console.log(`\nseller check: ${r.sellerCheck.ok ? "passed" : "FAILED — nothing was signed or paid"}`);
   for (const c of r.sellerCheck.checks) console.log(`  ${c.ok ? "✓" : "✗"} ${c.name} — ${c.detail}`);
@@ -22,7 +29,12 @@ if (r.sellerCheck) {
 if (r.refused) process.exit(1);
 console.log("\nstatus:", r.status);
 const body = r.body as { canonical?: string; commitment?: string; anchor_tx?: string; buyer_agent?: { token_id: string; checked: string }; evm_payer?: { address: string; concordium_account: string; checked: string }; buyer_eligibility?: { verification_request_tx: string; audit_record_tx: string; valid_until: string; checked: string } } | string | undefined;
-if (r.status === 200 && body && typeof body === "object") {
+if (checkMode && r.status === 200 && body && typeof body === "object") {
+  const v = body as unknown as { would_pay?: boolean; summary?: string; agent?: string; checks?: { ok: boolean; name: string; detail: string }[]; asks?: unknown };
+  console.log(`\nverdict on the seller: ${v.would_pay ? "WOULD PAY" : "would NOT pay"} (agent #${v.agent ?? "?"}) — ${v.summary}`);
+  for (const c of v.checks ?? []) console.log(`  ${c.ok ? "✓" : "✗"} ${c.name} — ${c.detail}`);
+  console.log("terms checked:", JSON.stringify(v.asks));
+} else if (r.status === 200 && body && typeof body === "object") {
   if (body.evm_payer) console.log(`the seller mapped our EVM payer ${body.evm_payer.address} to Concordium account ${body.evm_payer.concordium_account} — ${body.evm_payer.checked}`);
   if (body.buyer_eligibility) console.log(`the seller re-checked our eligibility proof — ${body.buyer_eligibility.checked}\n  proof request ${body.buyer_eligibility.verification_request_tx}\n  audit record  ${body.buyer_eligibility.audit_record_tx}\n  valid until   ${body.buyer_eligibility.valid_until}`);
   if (body.buyer_agent) console.log(`the seller checked us: agent #${body.buyer_agent.token_id} — ${body.buyer_agent.checked}`);

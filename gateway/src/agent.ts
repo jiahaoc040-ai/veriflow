@@ -89,10 +89,14 @@ export function createBuyerAgent(opts: { keyFile?: string; gateway?: string; age
 
     /** Buy one signal. Returns the HTTP status, body, payment transaction (if paid) and the seller check made before paying */
     async buySignal(asset: string) {
+      return this.buyPath(`/signal/${encodeURIComponent(asset.toUpperCase())}`);
+    },
+    /** Buy any paid resource of this gateway (e.g. /check?url=…), with the same seller check, proof and settlement */
+    async buyPath(path: string) {
       lastSellerCheck = undefined;
       let res: Response;
       try {
-        res = await fetchWithPay(`${gateway}/signal/${encodeURIComponent(asset.toUpperCase())}`, { headers: agentHeaders });
+        res = await fetchWithPay(`${gateway}${path}`, { headers: agentHeaders });
       } catch (e) {
         // Seller failed verification → nothing signed, nothing paid
         const sc = lastSellerCheck as SellerVerdict | undefined; // set in the hook
