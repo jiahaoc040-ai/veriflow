@@ -79,7 +79,7 @@ VeriFlow binds its x402 `payTo` to agent #1313 on-chain with `npm run registry -
 
 ## Operations
 
-`/health` reports the API status and the operator account. Since 2026-11-22 that is the committer `4Hga…`, which pays for v1 reveals, eligibility anchors and sponsored buyer fees. The owner `4dNM…` is not on the server: its key is a software key on the developer's machine, used by hand (on mainnet, a hardware wallet). The response is `{"ok":true,"operator":{"account":…,"balance_ccd":…,"low":false}}`. The balance is refreshed every 10 minutes in the background, and `low` turns true below `MIN_OPERATOR_CCD` (default 100). The on-chain state that only the offline owner can change is watched by the `watch` workflow.
+`/health` reports the API status and the operator account. Since 2026-11-22 that is the committer `4Hga…`, which pays for v1 reveals, eligibility anchors and sponsored buyer fees. The owner `4dNM…` is not on the server: its key is a software key on the developer's machine, used by hand (on mainnet, a hardware wallet). The response is `{"ok":true,"commit":…,"operator":{"account":…,"balance_ccd":…,"low":false}}`, where `commit` is the deployed git commit. The balance is refreshed every 10 minutes in the background, and `low` turns true below `MIN_OPERATOR_CCD` (default 100). The on-chain state that only the offline owner can change is watched by the `watch` workflow.
 
 ## Agent guardrails
 
@@ -246,7 +246,10 @@ The buyer agent's key never goes to the server: agents pay from their own machin
 
 | Method | Path | Access |
 |---|---|---|
+| GET | `/check?url={seller}[&network=mainnet]` | paid (x402 gateway); the pre-payment seller check |
 | GET | `/signal/{asset}` | paid (x402 gateway) |
+| GET | `/delivery/{payment tx}` | public; the on-chain delivery record for a payment (and a check's response body) |
+| GET | `/openapi.json` | public; this API as OpenAPI 3.1, paid routes with their x402 terms |
 | GET | `/track-record` | public |
 | GET | `/commitments` | public |
 | GET | `/commitments/{c}` | public; reveals the full signal after the 7-day horizon |

@@ -26,7 +26,7 @@ import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { decodePaymentSignatureHeader } from "@x402/core/http";
 import { AfterSettleAbortError, HTTPFacilitatorClient } from "@x402/core/server";
 import { AccountAddress } from "@concordium/web-sdk";
-import { memoryLedger, postgresLedger, singleFlight } from "./once.js";
+import { memoryLedger, pgSsl, postgresLedger, singleFlight } from "./once.js";
 import { ExactConcordiumScheme } from "@x402/concordium/exact/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { CIS8_REGISTRY, EVM_KEY_TYPE, checkEvmBinding, evmAddressOf } from "./cis8.js";
@@ -49,7 +49,7 @@ import { guardDeps } from "./guard-deps.js";
 import { paidOnChain, paidOnEvm } from "./settle-recovery.js";
 import { BUYER_AGENT_HEADER, checkBuyerAgent, parsePolicy, type BuyerAgentResult } from "./buyer-agent.js";
 import { inFlight, paymentKeyOf } from "./inflight.js";
-import { createDeliveryRecorder, paymentRef, sha256Hex } from "./delivery.js";
+import { createDeliveryRecorder, paymentRef, postgresDeliveryStore, sha256Hex } from "./delivery.js";
 import { bazaarResourceServerExtension, declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { openApi } from "./openapi.js";
 import { EligibilityService, EligibilityStore, filePersistence, postgresPersistence, MIN_AGE, concordiumChain, parseCountries, payerOf } from "./eligibility.js";
@@ -549,7 +549,7 @@ app.get("/check", async (req, res) => {
     });
     // The verdict is tied to the payment on-chain: the SHA-256 of these exact bytes goes into the delivery record
     const sha = sha256Hex(text);
-    res.locals.delivery = { resource: "check", sha256: sha };
+    res.locals.delivery = { resource: "check", sha256: sha, body: text };
     res.setHeader("X-Response-SHA256", sha);
     res.type("application/json").send(text);
   } catch (e) {
@@ -607,6 +607,13 @@ const deliveries = createDeliveryRecorder({
   register: (text) => anchorer.registerText(text),
   canSpend: () => operatorCanSpend(DELIVERY_MIN_CCD),
   perDay: Number(env("DELIVERY_RECORDS_PER_DAY", "10")),
+  store: process.env.DATABASE_URL ? postgresDeliveryStore(process.env.DATABASE_URL, pgSsl(process.env.DATABASE_URL)) : undefined,
+  // Sent before records were stored (the first one, 2026-11-30 05:51 UTC); its response body was not kept
+  known: [{
+    ref: "f1d3f23f434111f7c2fccb420ca004a8ec8d11c5ba158d1f7262aab9fea9bf40", resource: "check", sha256: "516d2d13c329b7788abc6a6458c8db8afa44b0ce4c3f7669a865f942d90bce81",
+    data: "veriflow:delivery:v1:f1d3f23f434111f7c2fccb420ca004a8ec8d11c5ba158d1f7262aab9fea9bf40:check:516d2d13c329b7788abc6a6458c8db8afa44b0ce4c3f7669a865f942d90bce81",
+    tx: "f30d2dddfd7192a6a5f794e814d50e9d1336a4acd3346ef286c0c514e1c5c332", state: "sent", at: "2026-11-30T05:51:43Z", why: "recorded before response bodies were kept: the body is not available here",
+  }],
 });
 /** A delivered call: its resource name and commitment, only when the buyer got the canonical text that hashes to it */
 function deliveredCall(body: Record<string, unknown>): { resource: string; sha256: string } | null {
@@ -618,18 +625,19 @@ function deliveredCall(body: Record<string, unknown>): { resource: string; sha25
 /** After an x402 settlement: the handler left what it delivered in res.locals.delivery */
 function recordDelivery(transportContext: unknown, tx: string) {
   const req = (transportContext as { request?: { adapter?: { req?: express.Request } } } | undefined)?.request?.adapter?.req;
-  const d = req?.res?.locals.delivery as { resource: string; sha256: string } | undefined;
+  const d = req?.res?.locals.delivery as { resource: string; sha256: string; body?: string } | undefined;
   const ref = paymentRef(tx);
-  if (d && ref) void deliveries.record(ref, d.resource, d.sha256);
+  if (d && ref) void deliveries.record(ref, d.resource, d.sha256, d.body);
 }
-app.get("/delivery/:ref", limitRead, (req, res) => {
+app.get("/delivery/:ref", limitRead, async (req, res) => {
   const ref = String(req.params.ref).replace(/^0x/i, "").toLowerCase();
   if (!/^([0-9a-f]{64}|escrow-\d{1,10}-\d{1,19})$/.test(ref)) return res.status(400).json({ error: "bad_ref", message: "/delivery/<payment transaction hash> or /delivery/escrow-<contract>-<escrow id>" });
-  const e = deliveries.get(ref);
+  const e = await deliveries.get(ref);
   if (!e) return res.status(404).json({ error: "not_recorded", message: "No delivery record for this payment on this server (yet, or since its last restart; the chain keeps a sent record either way)." });
   res.status(e.state === "sent" ? 200 : e.state === "sending" ? 202 : 404).json({
     ref: e.ref, resource: e.resource, sha256: e.sha256, data: e.data, state: e.state, ...(e.why ? { why: e.why } : {}),
     record_tx: e.tx, record_url: e.tx ? `${NET.explorer}/transaction/${e.tx}` : null, recorded_at: e.at,
+    ...(e.body !== undefined ? { body: e.body, body_sha256: sha256Hex(e.body) } : {}),
     how_to_check: e.resource === "check" ? "SHA-256 of the exact /check response body you received must equal sha256" : "SHA-256 of the canonical text you received must equal sha256, the commitment anchored before the sale",
   });
 });

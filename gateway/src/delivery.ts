@@ -44,7 +44,32 @@ export function parseDeliveryRecord(text: string): { ref: string; resource: stri
   return REF.test(ref) && RESOURCE.test(resource) && SHA.test(sha256) ? { ref, resource, sha256 } : null;
 }
 
-export type DeliveryEntry = { ref: string; resource: string; sha256: string; data: string; tx: string | null; state: "sending" | "sent" | "failed" | "skipped"; why?: string; at: string };
+/** body: for a check, the exact response body (public: anyone can hash it against the record); never kept for a call, whose text stays private until its reveal */
+export type DeliveryEntry = { ref: string; resource: string; sha256: string; data: string; tx: string | null; state: "sending" | "sent" | "failed" | "skipped"; why?: string; at: string; body?: string };
+
+/** Durable copy (Postgres when deployed), so a lookup still answers after a restart */
+export type DeliveryStore = { load(ref: string): Promise<DeliveryEntry | null>; save(e: DeliveryEntry): Promise<void> };
+
+export function postgresDeliveryStore(url: string, ssl?: { rejectUnauthorized: true }): DeliveryStore {
+  let pool: import("pg").Pool | undefined;
+  const db = async () => {
+    if (!pool) {
+      const { default: pg } = await import("pg");
+      pool = new pg.Pool({ connectionString: url, max: 2, ssl });
+      await pool.query("CREATE TABLE IF NOT EXISTS delivery_records (ref TEXT PRIMARY KEY, entry JSONB NOT NULL)");
+    }
+    return pool;
+  };
+  return {
+    async load(ref) {
+      const r = await (await db()).query("SELECT entry FROM delivery_records WHERE ref = $1", [ref]);
+      return (r.rows[0]?.entry as DeliveryEntry | undefined) ?? null;
+    },
+    async save(e) {
+      await (await db()).query("INSERT INTO delivery_records (ref, entry) VALUES ($1, $2) ON CONFLICT (ref) DO UPDATE SET entry = EXCLUDED.entry", [e.ref, JSON.stringify(e)]);
+    },
+  };
+}
 
 export function createDeliveryRecorder(o: {
   register: (text: string) => Promise<string>;
@@ -54,11 +79,22 @@ export function createDeliveryRecorder(o: {
   now?: () => number;
   log?: (m: string) => void;
   max?: number;
+  store?: DeliveryStore;
+  /** Records sent before the store existed: served as they are */
+  known?: DeliveryEntry[];
 }) {
   const now = o.now ?? Date.now;
   const log = o.log ?? ((m: string) => console.log(m));
   const entries = new Map<string, DeliveryEntry>();
   const day = { d: "", n: 0 };
+  for (const k of o.known ?? []) entries.set(k.ref, k);
+  const persist = (e: DeliveryEntry) => o.store?.save(e).catch((err) => log(`delivery record for ${e.ref} not stored: ${err instanceof Error ? err.message : err}`));
+  const lookup = async (ref: string): Promise<DeliveryEntry | undefined> => {
+    const m = entries.get(ref);
+    if (m || !o.store) return m;
+    try { const e = await o.store.load(ref); if (e) { keep(e); return e; } } catch (err) { log(`delivery store unavailable: ${err instanceof Error ? err.message : err}`); }
+    return undefined;
+  };
   const keep = (e: DeliveryEntry) => {
     if (!entries.has(e.ref) && entries.size >= (o.max ?? 5000)) entries.delete(entries.keys().next().value as string);
     entries.set(e.ref, e);
@@ -66,9 +102,9 @@ export function createDeliveryRecorder(o: {
 
   return {
     /** Fire and forget: delivery is never delayed or refused because a record could not be sent. Once per ref */
-    record(ref: string, resource: string, sha256: string): Promise<DeliveryEntry> {
-      const prev = entries.get(ref);
-      if (prev && prev.state !== "failed") return Promise.resolve(prev);
+    async record(ref: string, resource: string, sha256: string, body?: string): Promise<DeliveryEntry> {
+      const prev = await lookup(ref);
+      if (prev && prev.state !== "failed") return prev;
       let data: string;
       try { data = deliveryRecord(ref, resource, sha256); } catch (e) { log(`delivery record not made: ${e instanceof Error ? e.message : e}`); return Promise.resolve({ ref, resource, sha256, data: "", tx: null, state: "failed", why: "malformed", at: new Date(now()).toISOString() }); }
       const at = new Date(now()).toISOString();
@@ -78,13 +114,13 @@ export function createDeliveryRecorder(o: {
       if (day.n >= o.perDay) return skip(`${o.perDay} already today`);
       if (!o.canSpend()) return skip("operator balance reserved for commits and reveals");
       day.n++;
-      const e: DeliveryEntry = { ref, resource, sha256, data, tx: null, state: "sending", at };
+      const e: DeliveryEntry = { ref, resource, sha256, data, tx: null, state: "sending", at, ...(body !== undefined && resource === "check" && sha256Hex(body) === sha256 ? { body } : {}) };
       keep(e);
       return o.register(data).then(
-        (tx) => { e.tx = tx; e.state = "sent"; log(`delivery record for ${ref}: ${tx}`); return e; },
+        async (tx) => { e.tx = tx; e.state = "sent"; log(`delivery record for ${ref}: ${tx}`); await persist(e); return e; },
         (err) => { e.state = "failed"; e.why = err instanceof Error ? err.message : String(err); log(`delivery record for ${ref} not sent: ${e.why}`); return e; },
       );
     },
-    get: (ref: string) => entries.get(ref),
+    get: lookup,
   };
 }

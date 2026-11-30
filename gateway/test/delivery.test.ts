@@ -52,7 +52,7 @@ test("once per payment: a repeated delivery (retry, resume) does not send a seco
   assert.equal(b.tx, "f".repeat(64));
   assert.equal(s.sent.length, 1);
   assert.equal(s.spends(), 1);
-  assert.equal(s.rec.get(TX)?.state, "sent");
+  assert.equal((await s.rec.get(TX))?.state, "sent");
 });
 
 test("daily cap and operator balance: skipped, not sent", async () => {
@@ -73,4 +73,28 @@ test("a failed send is reported, not thrown, and can be tried again", async () =
   assert.equal(s.spends(), 1);
   await s.rec.record(TX, "check", H);
   assert.equal(s.spends(), 2);
+});
+
+test("stored records answer after a restart; a check's body is kept only if it hashes to the record", async () => {
+  const db = new Map<string, any>();
+  const store = { load: async (r: string) => db.get(r) ?? null, save: async (e: any) => void db.set(e.ref, JSON.parse(JSON.stringify(e))) };
+  const body = '{"would_pay":true}';
+  const a = createDeliveryRecorder({ register: async () => "e".repeat(64), canSpend: () => true, perDay: 5, store, log: () => {} });
+  await a.record(TX, "check", sha256Hex(body), body);
+  await a.record("b".repeat(64), "check", sha256Hex(body), "tampered");
+  // a new process: nothing in memory
+  let sent = 0;
+  const b = createDeliveryRecorder({ register: async () => { sent++; return "d".repeat(64); }, canSpend: () => true, perDay: 5, store, log: () => {} });
+  const e = await b.get(TX);
+  assert.equal(e?.tx, "e".repeat(64));
+  assert.equal(e?.body, body);
+  assert.equal((await b.get("b".repeat(64)))?.body, undefined);
+  await b.record(TX, "check", sha256Hex(body), body);
+  assert.equal(sent, 0, "not sent twice across a restart");
+});
+
+test("records sent before the store existed are served as known", async () => {
+  const k = { ref: TX, resource: "check", sha256: H, data: "x", tx: "c".repeat(64), state: "sent" as const, at: "2026-11-30T05:51:43Z" };
+  const r = createDeliveryRecorder({ register: async () => "x", canSpend: () => true, perDay: 1, known: [k], log: () => {} });
+  assert.equal((await r.get(TX))?.tx, "c".repeat(64));
 });
