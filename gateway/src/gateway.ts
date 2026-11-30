@@ -334,11 +334,12 @@ const buyerExtra = {
 
 // A paid route that answers with an error is not settled, so its payment's in-flight hold would only expire after 5 minutes:
 // the buyer's retry (same nonce, since nothing was sent) would get "payment_in_flight". Release it when the answer is an error
-app.use("/signal", (req, res, next) => {
+const PAID_PATH = /^\/(signal\/[A-Za-z]{2,10}|check)\/?$/;
+app.use((req, res, next) => {
   const h = req.get("payment-signature") ?? req.get("x-payment");
-  // Only the paid route itself (GET /signal/<asset>): any other method or sub-path is not one x402 verified, so its
-  // answer must not release a hold a parallel, real request still owns
-  if (h && req.method === "GET" && /^\/[A-Za-z]{2,10}\/?$/.test(req.path)) res.on("finish", () => {
+  // Only the paid routes themselves (GET /signal/<asset>, GET /check): any other method or path is not one x402 verified,
+  // so its answer must not release a hold a parallel, real request still owns
+  if (h && req.method === "GET" && PAID_PATH.test(req.path)) res.on("finish", () => {
     // 402 is excluded: it is also the answer to a duplicate of a payment still in flight, whose hold must stay
     if (res.statusCode < 400 || res.statusCode === 402) return;
     try {
@@ -350,8 +351,8 @@ app.use("/signal", (req, res, next) => {
 });
 // Some x402 clients read accepts[] from the 402 body, not only from the PAYMENT-REQUIRED header (x402 Doctor's review,
 // issue #21): put the decoded challenge into the JSON body too
-app.use("/signal", (req, res, next) => {
-  if (req.method !== "GET") return next();
+app.use((req, res, next) => {
+  if (req.method !== "GET" || !PAID_PATH.test(req.path)) return next();
   const json = res.json.bind(res);
   res.json = (body: unknown) => {
     const h = res.statusCode === 402 ? res.getHeader("payment-required") : undefined;
@@ -362,11 +363,8 @@ app.use("/signal", (req, res, next) => {
   };
   next();
 });
-app.use(
-  paymentMiddleware(
-    {
-      "GET /signal/:asset": {
-        accepts: [
+// What every paid route accepts and declares (the signal and the seller check are sold on the same terms)
+const paidAccepts = [
           { asset: "CCD", amount: PRICE_MICROCCD },
           ...PLT_PRICES,
         ].map((p) => ({
@@ -393,11 +391,9 @@ app.use(
                 },
               } as never]
             : [],
-        ),
-        description: "VeriFlow risk-regime signal (RISK_ON / RISK_OFF), committed on-chain",
-        mimeType: "application/json",
-        // Names the agent being paid (CIS-8004 registry and token id). No wallet here: the buyer reads agentWallet from the chain and compares it with payTo
-        extensions: {
+        );
+// Names the agent being paid (CIS-8004 registry and token id). No wallet here: the buyer reads agentWallet from the chain and compares it with payTo
+const paidExtensions = {
           // The same requirement as extra.buyerProof, as one entry covering every accepts entry (the shape x402 #4182 is moving to)
           ...buyerProofExtension({ facts: ["adult", "residence"], policy: buyerExtra.buyerProofPolicy, verifyUrl: buyerExtra.buyerProofUrl, network: NETWORK }),
           [AGENT_EXTENSION]: {
@@ -415,7 +411,22 @@ app.use(
               },
             },
           },
-        },
+        };
+app.use(
+  paymentMiddleware(
+    {
+      "GET /signal/:asset": {
+        accepts: paidAccepts,
+        description: "VeriFlow risk-regime signal (RISK_ON / RISK_OFF), committed on-chain",
+        mimeType: "application/json",
+        extensions: paidExtensions,
+      },
+      // The product itself, sold the same way: a pre-payment check of any other x402 seller on Concordium
+      "GET /check": {
+        accepts: paidAccepts,
+        description: "Pre-payment seller check: is this x402 seller the registered Concordium agent, and is its payTo that agent's on-chain wallet?",
+        mimeType: "application/json",
+        extensions: paidExtensions,
       },
     },
     resourceServer,
@@ -494,6 +505,23 @@ app.get("/signal/:asset", async (req, res) => {
   } catch (e) {
     console.error("signal:", e);
     res.status(502).json({ error: "api_unreachable" });
+  }
+});
+// The paid seller check: what a buyer agent needs before paying someone else. Same checks as the free demo (Try 3) and MCP
+// check_seller; here it is the product, paid like the signal. A refused or failed check answers 4xx/5xx, so x402 does not settle
+app.get("/check", async (req, res) => {
+  const url = String(req.query.url ?? "");
+  const network = req.query.network === "mainnet" ? "mainnet" : "testnet";
+  if (!/^https:\/\//.test(url) || url.length > 2048) return res.status(400).json({ error: "bad_url", message: "url: the seller's paid https URL, e.g. /check?url=https://seller.example/api/thing" });
+  try {
+    const verdict = (await hostedSellerCheck(url, { method: "GET" }, network, undefined, clientKey(visitorIp(req)) ?? "paid")) as Record<string, unknown>;
+    res.json({
+      ...verdict,
+      checked_by: { agent: AGENT_TOKEN_ID, registry: `<${AGENT_REGISTRY.index},${AGENT_REGISTRY.subindex}>`, package: "concordium-x402-guard", reads: network === "mainnet" ? "a Concordium mainnet node" : "a Concordium testnet node" },
+    });
+  } catch (e) {
+    // The buyer is not charged: an error answer is not settled
+    res.status(422).json({ error: "check_failed", message: e instanceof Error ? e.message : String(e), paid: false });
   }
 });
 app.get("/track-record", (_req, res) => forward("/track-record", res, false));
@@ -778,11 +806,8 @@ async function runSellerCheck(url: string, init: RequestInit, network: "testnet"
     paid: false,
   };
 }
-mountRemoteMcp(app, {
-  selfUrl: SELF_URL,
-  publicUrl: PUBLIC_URL,
-  clientOf: (q) => clientKey(visitorIp(q)),
-  checkSeller: async (rawUrl, init, network, payNetwork, client) => {
+/** One hosted seller check (MCP check_seller and the paid GET /check): public hosts only, cached, merged, rate-limited */
+async function hostedSellerCheck(rawUrl: string, init: RequestInit, network: "testnet" | "mainnet", payNetwork: string | undefined, client: string): Promise<unknown> {
     cardUrlAllowed(rawUrl);
     const u = new URL(rawUrl);
     u.hash = "";
@@ -832,7 +857,12 @@ mountRemoteMcp(app, {
       sellerInFlight.delete(key);
       while (sellerChecks.size > 500) sellerChecks.delete(sellerChecks.keys().next().value as string);
     }
-  },
+}
+mountRemoteMcp(app, {
+  selfUrl: SELF_URL,
+  publicUrl: PUBLIC_URL,
+  clientOf: (q) => clientKey(visitorIp(q)),
+  checkSeller: hostedSellerCheck,
 });
 // A2A (the Agent Card's url points here): read-only skills as well
 mountA2A(app, { selfUrl: SELF_URL, publicUrl: PUBLIC_URL });

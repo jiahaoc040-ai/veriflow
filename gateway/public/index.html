@@ -136,6 +136,7 @@
 
   <div class="card try" id="guardCard">
     <h2><span class="step">Try 3</span>Check another team's seller before paying</h2>
+    <p class="small"><b>This check is also sold as an x402 resource:</b> <span class="mono">GET /check?url=&lt;seller URL&gt;</span> (add <span class="mono">&amp;network=mainnet</span>), 1 testnet CCD, after the same zero-knowledge buyer proof as the signal. An agent that pays for it gets the verdict below as JSON; a check that cannot be completed is not charged.</p>
     <p class="muted lead">The same checks our buyer runs, as a guard any x402 agent can wrap around its own client (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">npm install concordium-x402-guard</a>). This server calls the seller, reads whom it wants to be paid, and checks that seller on Concordium. Nothing is paid. Results are cached for a minute. <b>One runs on Concordium mainnet</b>: x402 Doctor (#5120), checked live against the mainnet Agent Registry and its CIS-8 key binding by the published <code>concordium-x402-guard</code> package.</p>
     <p id="guardButtons" class="btnrow"></p>
     <div id="guardOut"></div>
