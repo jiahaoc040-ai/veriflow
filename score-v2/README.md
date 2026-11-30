@@ -1,6 +1,6 @@
 ## VeriFlow scoring rule v2 — contract `<13115,0>`
 
-Run 2026-11-29T20:56:07.842Z, valid until 2026-11-30T22:56:07.842Z.
+Run 2026-11-30T00:21:08.633Z, valid until 2026-12-01T02:21:08.633Z.
 
 **Rule anchor:** verified — the scripts run here are byte-identical to the rule registered on-chain before the first commit, and the contract is the named deployment
 
@@ -8,12 +8,12 @@ Registered text: `veriflow:scoring:v2:13115:08e3b49e4e6d0a11f1d2af4c6754537d695c
 
 | | |
 |---|---|
-| Commit integrity 2026-11-21 → 2026-11-27 | 14 / 14 required slots committed |
-| Reveal integrity | 0 / 0 due calls revealed and matching Binance |
+| Commit integrity 2026-11-21 → 2026-11-28 | 16 / 16 required slots committed |
+| Reveal integrity | 2 / 2 due calls revealed and matching Binance |
 
 No failures.
 
-**Performance:** not published — no scored day yet. Pending days (exit candle still open): 7.
+**Performance** (mean of overlapping 7-day returns (exit close / entry close − 1), not a daily return): 1 scored days · signal 0 · always on -0.030019 · always off 0 · x vs always on 0.030019 · 7-day returns overlap and BTC and ETH move together; independent observations are far fewer than scored days. If the labels never switched, this cannot be told apart from a constant.
 
 **The calls scored** (read from contract `<13115,0>` on a Concordium node; commitment = SHA-256 of the call text, revealed after 7 days):
 
@@ -33,5 +33,7 @@ No failures.
 | 2026-11-26 | ETH | `6be71920ab5a41006fd2443dac49e1f4ed8c88f4e1e2f54be91e9d20b490dfce` | 2026-11-27T00:41:24.936Z | not yet |
 | 2026-11-27 | BTC | `9ca2fd06ec6a9124297575d1cb1ff1699951a9df07a70e0905fdd37645b00d27` | 2026-11-28T00:14:31.830Z | not yet |
 | 2026-11-27 | ETH | `14779cf4db406be9c73770bfd73251385a9e2269e3de57ba4d2b4beebf319c85` | 2026-11-28T00:14:39.830Z | not yet |
+| 2026-11-28 | BTC | `cc14f65ff32482ad018a9c5cc51bc01e96f72271d7e6425ae23de13a5886971b` | 2026-11-29T02:18:39.830Z | not yet |
+| 2026-11-28 | ETH | `9109a9aaecd00efaf98fd567d050dd38c79b18429eeae7d3142f33a88251d497` | 2026-11-29T02:18:45.830Z | not yet |
 
-Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/46309259234 · code at commit 1dbe300a61b1bec7cd0aaf78e564e76592f0a3b4
+Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/46328351523 · code at commit 1dbe300a61b1bec7cd0aaf78e564e76592f0a3b4
