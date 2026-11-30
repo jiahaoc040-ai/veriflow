@@ -50,6 +50,8 @@ import { paidOnChain, paidOnEvm } from "./settle-recovery.js";
 import { BUYER_AGENT_HEADER, checkBuyerAgent, parsePolicy, type BuyerAgentResult } from "./buyer-agent.js";
 import { inFlight, paymentKeyOf } from "./inflight.js";
 import { createDeliveryRecorder, paymentRef, sha256Hex } from "./delivery.js";
+import { bazaarResourceServerExtension, declareDiscoveryExtension } from "@x402/extensions/bazaar";
+import { openApi } from "./openapi.js";
 import { EligibilityService, EligibilityStore, filePersistence, postgresPersistence, MIN_AGE, concordiumChain, parseCountries, payerOf } from "./eligibility.js";
 
 const API_URL = env("API_URL", "http://127.0.0.1:8000");
@@ -130,6 +132,8 @@ const resourceServer = new x402ResourceServer([
 ])
   .register(NETWORK, new ExactConcordiumScheme());
 if (EVM) resourceServer.register(EVM.network as `${string}:${string}`, new ExactEvmScheme());
+// x402 Bazaar: each paid route says in its 402 how to call it (fills in the method)
+resourceServer.registerExtension(bazaarResourceServerExtension);
 
 /**
  * Which Concordium account a payment belongs to:
@@ -422,14 +426,28 @@ app.use(
         accepts: paidAccepts,
         description: "VeriFlow risk-regime signal (RISK_ON / RISK_OFF), committed on-chain",
         mimeType: "application/json",
-        extensions: paidExtensions,
+        extensions: {
+          ...paidExtensions,
+          ...declareDiscoveryExtension({
+            pathParams: { asset: "BTC" },
+            pathParamsSchema: { properties: { asset: { type: "string", enum: ["BTC", "ETH"] } }, required: ["asset"] },
+            output: { schema: { type: "object", properties: { signal: { type: "object" }, canonical: { type: "string" }, commitment: { type: "string" }, anchor_tx: { type: "string" } } } },
+          }),
+        },
       },
       // The product itself, sold the same way: a pre-payment check of any other x402 seller on Concordium
       "GET /check": {
         accepts: paidAccepts,
         description: "Pre-payment seller check: is this x402 seller the registered Concordium agent, and is its payTo that agent's on-chain wallet?",
         mimeType: "application/json",
-        extensions: paidExtensions,
+        extensions: {
+          ...paidExtensions,
+          ...declareDiscoveryExtension({
+            input: { url: "https://seller.example/api/thing", network: "testnet" },
+            inputSchema: { properties: { url: { type: "string", pattern: "^https://" }, network: { type: "string", enum: ["testnet", "mainnet"] } }, required: ["url"] },
+            output: { schema: { type: "object", properties: { would_pay: { type: "boolean" }, agent: { type: "string" }, summary: { type: "string" }, checks: { type: "array" } } } },
+          }),
+        },
       },
     },
     resourceServer,
@@ -539,6 +557,8 @@ app.get("/check", async (req, res) => {
     res.status(422).json({ error: "check_failed", message: e instanceof Error ? e.message : String(e), paid: false });
   }
 });
+const OPENAPI = openApi({ publicUrl: PUBLIC_URL, network: NETWORK, priceMicroCcd: PRICE_MICROCCD, payTo: PAY_TO, agentTokenId: AGENT_TOKEN_ID, registry: `<${AGENT_REGISTRY.index},${AGENT_REGISTRY.subindex}>`, escrowContract: /^\d+$/.test(process.env.ESCROW_CONTRACT?.trim() ?? "") ? process.env.ESCROW_CONTRACT!.trim() : undefined });
+app.get("/openapi.json", limitRead, (_req, res) => res.json(OPENAPI));
 app.get("/track-record", (_req, res) => forward("/track-record", res, false));
 app.get("/commitments", (_req, res) => forward("/commitments", res, false));
 app.get("/commitments/:c", (req, res) => forward(`/commitments/${encodeURIComponent(req.params.c)}`, res, false));
