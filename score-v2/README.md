@@ -1,6 +1,6 @@
 ## VeriFlow scoring rule v2 — contract `<13115,0>`
 
-Run 2026-11-30T00:21:08.633Z, valid until 2026-12-01T02:21:08.633Z.
+Run 2026-11-30T09:02:17.636Z, valid until 2026-12-01T11:02:17.636Z.
 
 **Rule anchor:** verified — the scripts run here are byte-identical to the rule registered on-chain before the first commit, and the contract is the named deployment
 
@@ -21,8 +21,8 @@ No failures.
 |---|---|---|---|---|
 | 2026-11-21 | BTC | `10cb3dc27d440d2e08278e7e454bd11abbb61ceffb91b34279ab28fd7d7a8eda` | 2026-11-22T08:03:30.623Z | yes |
 | 2026-11-21 | ETH | `0a9dff9f8c505fee0197b9115d49e85da751b40c4eb90f1a6b5dbb4a851eca4e` | 2026-11-22T08:03:36.623Z | yes |
-| 2026-11-22 | BTC | `27c19a1e0626564c35b85da7e8f956c804e657ef77f2d0d0562708e5fac076a6` | 2026-11-23T02:29:16.623Z | not yet |
-| 2026-11-22 | ETH | `86e853ec79dc27f84edcaf494c90e5644023258c6c80a47c577469debeefe9e1` | 2026-11-23T02:29:22.623Z | not yet |
+| 2026-11-22 | BTC | `27c19a1e0626564c35b85da7e8f956c804e657ef77f2d0d0562708e5fac076a6` | 2026-11-23T02:29:16.623Z | yes |
+| 2026-11-22 | ETH | `86e853ec79dc27f84edcaf494c90e5644023258c6c80a47c577469debeefe9e1` | 2026-11-23T02:29:22.623Z | yes |
 | 2026-11-23 | BTC | `3b03a88f2557235e0967248cb6cb3844b619d45ffa7ec4bb7673625d79adaefe` | 2026-11-24T00:50:05.593Z | not yet |
 | 2026-11-23 | ETH | `a3d2a30da2237381165d126fa66552bf1fc9b447eaea4dfa2e18fddd6c33841d` | 2026-11-24T00:50:11.593Z | not yet |
 | 2026-11-24 | BTC | `9b1014a32b925915cf173f6d8fc53d6191a436f70cc796894b9689419ba4d6fc` | 2026-11-25T02:38:47.593Z | not yet |
@@ -36,4 +36,4 @@ No failures.
 | 2026-11-28 | BTC | `cc14f65ff32482ad018a9c5cc51bc01e96f72271d7e6425ae23de13a5886971b` | 2026-11-29T02:18:39.830Z | not yet |
 | 2026-11-28 | ETH | `9109a9aaecd00efaf98fd567d050dd38c79b18429eeae7d3142f33a88251d497` | 2026-11-29T02:18:45.830Z | not yet |
 
-Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/46328351523 · code at commit 1dbe300a61b1bec7cd0aaf78e564e76592f0a3b4
+Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/46386795706 · code at commit 891f6b5e75124f2070dd448062f5dcecabd52495
