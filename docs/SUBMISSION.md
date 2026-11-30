@@ -1,6 +1,6 @@
 # Encode submission text (draft)
 
-For the Concordium Trusted Agents Hackathon form, due 9 Dec 2026 23:59 UTC. Every number and link is in this repo. **Before submitting:** replace "no call has been revealed or scored yet" with the reveal and score transactions (due 29 and 30 Nov), and recount the outside payments.
+For the Concordium Trusted Agents Hackathon form, due 9 Dec 2026 23:59 UTC. Every number and link is in this repo. **Before submitting:** recount the outside buyers and the scored days on the day you submit.
 
 ### (a) One-liner
 
@@ -41,7 +41,7 @@ Three ways in, none needing a wallet:
 
 - Everything we run (our seller, the escrow and the commit contract) is on testnet, with testnet identity providers. On mainnet we have only run read-only checks so far: for example, the guard checked x402 Doctor (agent #5120) on 2026-11-26 without paying.
 - Little outside use. As of 2026-11-26, 18 of the 20 payments to our seller came from our own buyer agent. Outside the team there are three buyer accounts (another hackathon team, x402 Doctor, which paid through our npm guard on 2026-11-29; a friend of the developer; and a tester from the hackathon Discord), and our guard bought from two other teams' agents. We do not claim demand.
-- The reference product is a deliberately simple public 30-day momentum call with no edge, and no call has been revealed or scored yet (first reveals 2026-11-29, first score after 2026-11-30).
+- The reference product is a deliberately simple public 30-day momentum call with no edge. First reveals 2026-11-29; first score 2026-11-30 ([report](https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/history/2026-11-30T002108.633Z.json)): integrity 16/16 commits and 2/2 reveals, one scored day, not distinguishable from a constant yet.
 - Few agents to protect yet: on mainnet, 322 Agent Cards mention x402 and we found one live x402 endpoint. Passing the census is a low bar: all but one of the bound wallets are the owner's own account. Census: https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet
 - Buyer eligibility is re-checked on the seller's server from a stored proof and its on-chain anchors. Since 2026-11-27 each re-check is also recorded on-chain, but buyers still rely on the server to run it.
 - Fail closed: if the registry cannot be read, the guard does not pay. An outage costs a sale, never money sent to the wrong place.
