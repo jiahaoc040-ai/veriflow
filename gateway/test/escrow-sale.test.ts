@@ -188,3 +188,28 @@ test("no quotes in the minutes before 00:00 UTC", async () => {
   assert.equal(q.ok, false);
   if (!q.ok) assert.equal(q.error, "day_rollover");
 });
+
+test("after a delivery the sale reports it once per collect, and adds what the hook returns", async () => {
+  const seen: string[] = [];
+  const escrows = new Map<bigint, EscrowRecord>();
+  const t = Date.parse("2026-11-29T10:00:00Z");
+  const sale = escrowSale({
+    contract: "<13171,0>", explorer: "https://x", tokenId: 1313n, payTo: SELLER, priceMicroCcd: 1_000_000n, secret: Buffer.from("s"),
+    readEscrow: async (id) => escrows.get(id) ?? null,
+    serveSignal: async (asset) => ({ status: 200, body: { signal: { asset, as_of: "2026-11-28" }, commitment: "c0ffee" } }),
+    isAccount: (a) => a.length === 50,
+    onDelivered: (id, asset) => { seen.push(`${id} ${asset}`); return { delivery_record: { ref: `escrow-13171-${id}` } }; },
+    now: () => t,
+  });
+  const q = await sale.quote("BTC", BUYER);
+  assert.equal(q.ok, true);
+  if (!q.ok) return;
+  escrows.set(30n, { buyer: BUYER, tokenId: "1313", amountMicroCcd: 1_000_000n, paidAt: new Date(t), claimAfter: new Date(t), walletAtPay: SELLER, state: "Held", paidTo: null, memo: q.quote.memo });
+  assert.equal((await sale.deliver("BTC", "30", q.quote.claim_token)).status, 409);
+  assert.deepEqual(seen, []);
+  escrows.set(30n, { ...escrows.get(30n)!, state: "Released", paidTo: SELLER });
+  const d = await sale.deliver("BTC", "30", q.quote.claim_token);
+  assert.equal(d.status, 200);
+  assert.deepEqual(d.body.delivery_record, { ref: "escrow-13171-30" });
+  assert.deepEqual(seen, ["30 BTC"]);
+});

@@ -7,6 +7,7 @@
  *
  * Run: npm run buyer -- BTC
  */
+import { createHash } from "node:crypto";
 import { NET } from "./network.js";
 import { createBuyerAgent } from "./agent.js";
 
@@ -51,6 +52,20 @@ if (paidTx && body && typeof body === "object" && body.buyer_eligibility) {
   for (let i = 0; i < 15; i++) {
     const rr = await fetch(at).catch(() => null);
     if (rr?.ok) { const j = (await rr.json()) as { recheck_record_url: string }; console.log("re-check record (on-chain, for this payment):", j.recheck_record_url); break; }
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+}
+// The seller records on-chain what this payment received: the call's commitment, or the SHA-256 of the check's response body
+if (paidTx && r.status === 200 && body && typeof body === "object") {
+  const mine = checkMode ? createHash("sha256").update(JSON.stringify(body)).digest("hex") : (body as { commitment?: string }).commitment;
+  for (let i = 0; i < 15; i++) {
+    const rr = await fetch(`${agent.gateway}/delivery/${paidTx}`).catch(() => null);
+    const j = rr ? ((await rr.json().catch(() => null)) as { state?: string; why?: string; sha256?: string; record_url?: string; data?: string } | null) : null;
+    if (rr?.status === 200 && j?.record_url) {
+      console.log(`delivery record (on-chain, for this payment): ${j.record_url}\n  ${j.data}\n  hash of what we received ${mine === j.sha256 ? "MATCHES" : `does NOT match (${mine})`}`);
+      break;
+    }
+    if (j?.state === "skipped" || (rr && rr.status !== 202 && rr.status !== 404)) { console.log(`delivery record: none (${j?.why ?? rr?.status})`); break; }
     await new Promise((ok) => setTimeout(ok, 1000));
   }
 }

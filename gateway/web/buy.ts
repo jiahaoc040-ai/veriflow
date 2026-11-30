@@ -146,6 +146,7 @@ async function collect(asset: string, id: string, claim: string) {
         <p class="links">Committed on-chain before this sale: ${b.anchor_tx ? txa(b.anchor_tx, "commit transaction") : esc(b.commitment)} · <a href="/#verify">check it against the commitment</a></p>
         <pre class="mono">${esc(b.canonical ?? "")}</pre>`;
       try { sessionStorage.removeItem(SAVE); } catch { /* ignore */ }
+      if (b.delivery_record?.ref) void deliveryRecord(String(b.delivery_record.ref));
       return;
     }
     if (d.status !== 409 && d.status < 500) { s5.className = "bad"; s5.innerHTML = `❌ ${esc(b.message ?? b.error)}`; return; }
@@ -153,6 +154,21 @@ async function collect(asset: string, id: string, claim: string) {
   }
   s5.className = "bad";
   s5.innerHTML = `❌ Not collected yet. Reload this page (same tab) and press “Resume” before 00:00 UTC; or note escrow ${esc(id)} and claim token ${esc(claim)}.`;
+}
+
+/** The seller's on-chain record of this delivery: escrow id + the commitment of the call handed over */
+async function deliveryRecord(ref: string) {
+  const s6 = step(null, "The seller records this delivery on-chain (escrow id and the call's commitment)…");
+  for (let i = 0; i < 15; i++) {
+    const r = await fetch(`/delivery/${encodeURIComponent(ref)}`).catch(() => null);
+    const j = r ? await json(r) : null;
+    if (r?.status === 200 && j?.record_tx) { s6.className = "ok"; s6.innerHTML = `✅ Delivery recorded on-chain: ${txa(j.record_tx, "delivery record")} <span class="mono">${esc(j.data)}</span>`; return; }
+    if (r && r.status !== 202 && r.status !== 404) break;
+    if (j?.state === "skipped") { s6.className = ""; s6.innerHTML = `– No delivery record this time (${esc(j.why)}). The call's commitment is on-chain either way.`; return; }
+    await sleep(2000);
+  }
+  s6.className = "";
+  s6.innerHTML = `– The delivery record is not visible yet; it can be looked up later at <a href="/delivery/${esc(ref)}">/delivery/${esc(ref)}</a>.`;
 }
 
 /** The accounts the wallet lets this site use (the wallet asks which ones); the page picks among them, not the wallet's current one */

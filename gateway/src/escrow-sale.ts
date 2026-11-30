@@ -52,6 +52,8 @@ export type EscrowSaleOptions = {
     energy: (buyer: string, entry: "pay" | "release", tokenOrId: bigint, minutes: number, memo: string, microCcd: bigint) => Promise<{ ok: true; energy: bigint } | { ok: false; code?: number; error: string }>;
     find: (buyer: string, memo: string) => Promise<bigint | null>;
   };
+  /** After a delivery (first or repeated): e.g. record it on-chain. Returned fields are added to the answer */
+  onDelivered?: (escrowId: bigint, asset: string, body: Record<string, unknown>) => Record<string, unknown> | void;
   quoteTtlMs?: number;
   deliverWindowMs?: number;
   now?: () => number;
@@ -173,10 +175,12 @@ export function escrowSale(o: EscrowSaleOptions) {
     if (boughtAsOf && servedAsOf !== boughtAsOf) return no(410, "call_replaced", `This purchase was for the call as of ${boughtAsOf}; the call on sale is now ${servedAsOf ?? "a newer one"}. Collect within the same UTC day.`);
     const ref = m[5];
     const current = ref ? o.proofOf?.(e.buyer) : undefined;
+    const extra = o.onDelivered?.(id, asset, s.body) ?? {};
     return {
       status: 200,
       body: {
         ...s.body,
+        ...extra,
         payment: {
           via: "escrow",
           contract: o.contract,

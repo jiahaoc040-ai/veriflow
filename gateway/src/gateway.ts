@@ -49,6 +49,7 @@ import { guardDeps } from "./guard-deps.js";
 import { paidOnChain, paidOnEvm } from "./settle-recovery.js";
 import { BUYER_AGENT_HEADER, checkBuyerAgent, parsePolicy, type BuyerAgentResult } from "./buyer-agent.js";
 import { inFlight, paymentKeyOf } from "./inflight.js";
+import { createDeliveryRecorder, paymentRef, sha256Hex } from "./delivery.js";
 import { EligibilityService, EligibilityStore, filePersistence, postgresPersistence, MIN_AGE, concordiumChain, parseCountries, payerOf } from "./eligibility.js";
 
 const API_URL = env("API_URL", "http://127.0.0.1:8000");
@@ -200,7 +201,7 @@ async function beforeVerifyChecks(paymentPayload: { payload: unknown }, requirem
 
 resourceServer
   // When the facilitator reports a settlement failure: log the reason; if it returned a transaction hash, read it from the chain ourselves and deliver if the money really arrived
-  .onSettleFailure(async ({ error, paymentPayload, requirements }) => {
+  .onSettleFailure(async ({ error, paymentPayload, requirements, transportContext }) => {
     const e = error as Error & { errorReason?: string; errorMessage?: string; transaction?: string };
     const evm = isEvmNetwork(requirements.network);
     const held = evm ? undefined : paymentKeyOf(paymentPayload.payload);
@@ -230,10 +231,11 @@ resourceServer
     console.log(`recovered: ${e.transaction} is finalized and pays ${requirements.amount} to ${requirements.payTo}`);
     // Hosted facilitators often report failure for a payment that finalized: record the re-check on this path too
     if (REQUIRE_ELIGIBILITY && !evm) recordRecheck(e.transaction, payer);
+    recordDelivery(transportContext, e.transaction);
     return { recovered: true as const, result: { success: true, transaction: e.transaction, network: requirements.network, payer } };
   })
   // A successful settlement whose transaction was already delivered against (by a recovery above) is not delivered again
-  .onAfterSettle(async ({ result, requirements, paymentPayload }) => {
+  .onAfterSettle(async ({ result, requirements, paymentPayload, transportContext }) => {
     const held = isEvmNetwork(requirements.network) ? undefined : paymentKeyOf(paymentPayload.payload);
     if (held) paymentsInFlight.release(held);
     if (!result.transaction) {
@@ -251,6 +253,7 @@ resourceServer
     // The buyer's proof was re-checked before settlement: record that on-chain for this payment, without delaying delivery
     const payer = result.payer || payerOf(paymentPayload.payload);
     if (REQUIRE_ELIGIBILITY && payer && !isEvmNetwork(requirements.network)) recordRecheck(result.transaction, payer);
+    recordDelivery(transportContext, result.transaction);
   })
   // Read again before settling: if the agent was revoked or its wallet changed between verify and settle (the handler anchors in between), do not take the money
   .onBeforeSettle(async ({ paymentPayload, requirements, transportContext }) => {
@@ -501,6 +504,12 @@ app.get("/signal/:asset", async (req, res) => {
     };
     const ep = res.locals.evmPayer as { address: string; account: string } | undefined;
     if (ep) body.evm_payer = { address: ep.address, concordium_account: ep.account, cis8_registry: `<${CIS8_REGISTRY.index},${CIS8_REGISTRY.subindex}>`, checked: "payer key recovered from the EIP-3009 signature, bound in CIS-8 (read from a Concordium node) before verification and again before settlement" };
+    // After settlement the seller records on-chain which committed call this payment received (see delivery.ts)
+    const sold = deliveredCall(body);
+    if (sold) {
+      res.locals.delivery = sold;
+      body.delivery_record = { lookup: `${PUBLIC_URL}/delivery/<payment transaction hash>`, records: `${DELIVERY_PREFIX_TEXT}<payment tx>:${sold.resource}:${sold.sha256}`, note: "sent by the seller's anchoring account after settlement; the hash is this call's commitment, i.e. SHA-256 of the canonical text above" };
+    }
     res.json(body);
   } catch (e) {
     console.error("signal:", e);
@@ -515,10 +524,16 @@ app.get("/check", async (req, res) => {
   if (!/^https:\/\//.test(url) || url.length > 2048) return res.status(400).json({ error: "bad_url", message: "url: the seller's paid https URL, e.g. /check?url=https://seller.example/api/thing" });
   try {
     const verdict = (await hostedSellerCheck(url, { method: "GET" }, network, undefined, clientKey(visitorIp(req)) ?? "paid")) as Record<string, unknown>;
-    res.json({
+    const text = JSON.stringify({
       ...verdict,
       checked_by: { agent: AGENT_TOKEN_ID, registry: `<${AGENT_REGISTRY.index},${AGENT_REGISTRY.subindex}>`, package: "concordium-x402-guard", reads: network === "mainnet" ? "a Concordium mainnet node" : "a Concordium testnet node" },
+      delivery_record: { lookup: `${PUBLIC_URL}/delivery/<payment transaction hash>`, note: "after settlement the seller's anchoring account records veriflow:delivery:v1:<payment tx>:check:<SHA-256 of this exact response body>; the hash is also in the X-Response-SHA256 header" },
     });
+    // The verdict is tied to the payment on-chain: the SHA-256 of these exact bytes goes into the delivery record
+    const sha = sha256Hex(text);
+    res.locals.delivery = { resource: "check", sha256: sha };
+    res.setHeader("X-Response-SHA256", sha);
+    res.type("application/json").send(text);
   } catch (e) {
     // The buyer is not charged: an error answer is not settled
     res.status(422).json({ error: "check_failed", message: e instanceof Error ? e.message : String(e), paid: false });
@@ -564,6 +579,40 @@ function operatorCanSpend(min: number, fee = 6): boolean {
   operator.balance_ccd -= fee;
   return true;
 }
+
+// Delivery records: one register-data transaction per paid delivery, naming the payment and the hash of what was handed over
+const DELIVERY_PREFIX_TEXT = "veriflow:delivery:v1:";
+const DELIVERY_MIN_CCD = Number(env("DELIVERY_MIN_OPERATOR_CCD", "150"));
+const deliveries = createDeliveryRecorder({
+  register: (text) => anchorer.registerText(text),
+  canSpend: () => operatorCanSpend(DELIVERY_MIN_CCD),
+  perDay: Number(env("DELIVERY_RECORDS_PER_DAY", "10")),
+});
+/** A delivered call: its resource name and commitment, only when the buyer got the canonical text that hashes to it */
+function deliveredCall(body: Record<string, unknown>): { resource: string; sha256: string } | null {
+  const sig = body.signal as { asset?: string; as_of?: string } | undefined;
+  const c = body.commitment, t = body.canonical;
+  if (!sig?.asset || !sig.as_of || typeof c !== "string" || typeof t !== "string" || sha256Hex(t) !== c) return null;
+  return { resource: `signal/${String(sig.asset).toUpperCase()}/${sig.as_of}`, sha256: c };
+}
+/** After an x402 settlement: the handler left what it delivered in res.locals.delivery */
+function recordDelivery(transportContext: unknown, tx: string) {
+  const req = (transportContext as { request?: { adapter?: { req?: express.Request } } } | undefined)?.request?.adapter?.req;
+  const d = req?.res?.locals.delivery as { resource: string; sha256: string } | undefined;
+  const ref = paymentRef(tx);
+  if (d && ref) void deliveries.record(ref, d.resource, d.sha256);
+}
+app.get("/delivery/:ref", limitRead, (req, res) => {
+  const ref = String(req.params.ref).replace(/^0x/i, "").toLowerCase();
+  if (!/^([0-9a-f]{64}|escrow-\d{1,10}-\d{1,19})$/.test(ref)) return res.status(400).json({ error: "bad_ref", message: "/delivery/<payment transaction hash> or /delivery/escrow-<contract>-<escrow id>" });
+  const e = deliveries.get(ref);
+  if (!e) return res.status(404).json({ error: "not_recorded", message: "No delivery record for this payment on this server (yet, or since its last restart; the chain keeps a sent record either way)." });
+  res.status(e.state === "sent" ? 200 : e.state === "sending" ? 202 : 404).json({
+    ref: e.ref, resource: e.resource, sha256: e.sha256, data: e.data, state: e.state, ...(e.why ? { why: e.why } : {}),
+    record_tx: e.tx, record_url: e.tx ? `${NET.explorer}/transaction/${e.tx}` : null, recorded_at: e.at,
+    how_to_check: e.resource === "check" ? "SHA-256 of the exact /check response body you received must equal sha256" : "SHA-256 of the canonical text you received must equal sha256, the commitment anchored before the sale",
+  });
+});
 
 // Per-payment re-check records: payment tx -> the registerData transaction that records it (also decodable from the chain alone)
 const recheckAnchors = new Map<string, { tx: string; data: string; at: string }>();
@@ -695,6 +744,13 @@ const sale = ESCROW_ON
             }
           : undefined,
         proofOf: (account) => eligibility.status(account)?.auditAnchorTx,
+        onDelivered: (id, _asset, body) => {
+          const sold = deliveredCall(body);
+          if (!sold) return;
+          const ref = `escrow-${ESCROW_CONTRACT}-${id}`;
+          void deliveries.record(ref, sold.resource, sold.sha256);
+          return { delivery_record: { ref, lookup: `${PUBLIC_URL}/delivery/${ref}`, note: "the seller's anchoring account records this escrow purchase on-chain with the commitment of the call delivered" } };
+        },
         wallet: {
           config: async () => {
             const r = await reader();

@@ -63,7 +63,17 @@ export function createAnchorer(keyFile: string) {
         anchorPayload(commitment); // format check
         return registryClient.commit(commitment, asset);
       }
-      const data = anchorPayload(commitment);
+      return sendData(anchorPayload(commitment));
+    },
+    /** Any short UTF-8 record (at most 256 bytes) as a register-data transaction from the operator account, e.g. a delivery record */
+    async registerText(text: string): Promise<string> {
+      const bytes = new TextEncoder().encode(text);
+      if (bytes.length > 256) throw new Error(`record too long: ${bytes.length} bytes`);
+      return sendData(bytes.buffer as ArrayBuffer);
+    },
+  };
+
+  function sendData(data: ArrayBuffer): Promise<string> {
       // The operator account's transactions are queued so nonces never collide (see txqueue.ts)
       return serialize(account.address, async () => {
         const fromNode = (await grpc.getNextAccountNonce(account.accountAddress)).nonce.value;
@@ -82,8 +92,7 @@ export function createAnchorer(keyFile: string) {
           throw e;
         }
       });
-    },
-  };
+  }
 }
 
 /** An anchor transaction read back from Concordium */
