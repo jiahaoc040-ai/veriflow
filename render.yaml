@@ -23,5 +23,5 @@ services:
         sync: false
       - key: ESCROW_CONTRACT        # optional, with DEMO_BUYER_KEY_JSON: index of veriflow_escrow; turns on "Pay through the escrow contract"
         sync: false
-      - key: REGISTRY_CONTRACT
-        value: "13094"
+      - key: REGISTRY_CONTRACT      # the v1 registry <13094,0>, still used to reveal the v1 calls committed there; v2 calls go to
+        value: "13094"              # <13115,0> (REGISTRY_V2_CONTRACT, default 13115 on testnet; see gateway/src/contract-v2.ts)

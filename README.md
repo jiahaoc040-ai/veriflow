@@ -1,5 +1,7 @@
 # VeriFlow
 
+[![test](https://github.com/jiahaoc040-ai/veriflow/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/jiahaoc040-ai/veriflow/actions/workflows/test.yml?query=branch%3Amain)
+
 **The trust layer for AI agents that pay each other on Concordium.** Any x402 seller can copy another agent's name, card and badge and put its own wallet in `payTo`; the seller cannot tell who is buying; and nobody can prove what was sold wasn't changed afterwards. In a read-only census of the mainnet Agent Registry, about 1 in 4 Active agents (23.5%) could not be paid safely ([JUDGES.md](JUDGES.md#the-same-checks-across-mainnet)). VeriFlow closes all three, as parts any team can install:
 
 **First score, 2026-11-30 00:21 UTC** ([report](https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/history/2026-11-30T002108.633Z.json), [run](https://github.com/jiahaoc040-ai/veriflow/actions/runs/46328351523)). Integrity: 16/16 required commits, 2/2 reveals due, no failures. Performance, one scored day (the 2026-11-21 calls, held 7 days): both BTC and ETH were `RISK_OFF`, so the signal's mean 7-day return was 0, against −3.0019% for always holding (always-on) and 0 for always out; the signal is +3.0019 points versus always-on and level with always-off. One scored day of two assets that move together is not evidence of skill, and the labels have not switched yet, so this cannot be told apart from a constant; the report says so itself. Seven more days are pending and get scored as their exits close.
@@ -240,7 +242,7 @@ Target: **Render free web service + Neon Postgres**, both free without a card. `
 
 **Hardening for a public URL.** Every `/eligibility/challenge` call anchors a transaction and spends CCD, so it is rate-limited per IP, per account and by a site-wide hourly budget (`CHALLENGES_PER_HOUR`, default 60) that rotating IPs cannot bypass. Pages are served with a strict CSP (inline scripts and styles allowed only by SHA-256 hash, no `unsafe-inline`), CORP/COEP, `no-store`, `nosniff`, `no-referrer` and HSTS. The one deliberate exception: `/verify` allows `unsafe-eval`/`wasm-unsafe-eval`, because the Concordium Browser Wallet injects its SDK into the page's main world and needs them; script sources there are still limited to our own hashed scripts. A passive ZAP baseline of the live site runs weekly and reports no high-risk findings. CI runs Trivy (vulnerable dependencies and committed secrets) on every push; a ZAP baseline scan of the deployed URL can be run from the Actions tab.
 
-The buyer agent's key never goes to the server: agents pay from their own machine (demo buyer or MCP server).
+A buyer's key stays on the buyer's machine: `npm run buyer` and the MCP server sign locally. The one exception is the live site's one-click demo buyer (#1478, account 19528), whose key is on the server (`DEMO_BUYER_KEY_JSON`) so a visitor can buy without a wallet; it is our own test buyer, capped per day.
 
 ## API
 

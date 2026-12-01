@@ -1,6 +1,6 @@
 # VeriFlow in one page
 
-**When one AI agent pays another, it cannot tell who it is paying, the seller cannot tell who is buying, and nobody can prove what was sold wasn't changed afterwards. VeriFlow closes all three with Concordium, and every claim on this page is a transaction you can open.**
+**When one AI agent pays another, it cannot tell who it is paying, the seller cannot tell who is buying, and nobody can prove what was sold wasn't changed afterwards. VeriFlow closes all three with Concordium, and every on-chain claim on this page links to a transaction you can open.**
 
 - **Any x402 agent can check the seller before it signs.** `protect(client)` wraps the `@x402/fetch` client an agent already has: a standalone package on npm, [`concordium-x402-guard`](https://www.npmjs.com/package/concordium-x402-guard) (`npm install concordium-x402-guard`, [source](packages/concordium-x402-guard)), testnet and mainnet. It reads the seller from the Concordium Agent Registry and pays only if the payout address is that agent's own on-chain wallet, or, for a USDC payout on Base, a key bound to the agent's owner in CIS-8. A copycat seller with a stolen card and badge is refused before any signature. **We ran it on seven sellers we do not run** ([below](#the-guard-on-sellers-we-do-not-run)): it passed MainsMarker (#990, another team) and bought from it, passed Oracle Scout (#1253, another team) and bought from it, passed x402 Doctor (#5120) **on mainnet** including its Base payout, and refused four: vet402 and its two test sellers (payout address not the registered wallet; one of them takes payment and returns nothing) and Clear to Pay (no Agent Card on the site).
 - **The seller checks the buyer before settling.** A zero-knowledge proof (18+, not in a restricted country, nothing else revealed) is re-checked at every payment, and the payer must be the wallet of the agent it claims to be. Any x402 seller can add the same checks to its own server: [`concordium-x402-seller`](https://www.npmjs.com/package/concordium-x402-seller) ([source](packages/concordium-x402-seller)) attaches them to an `x402ResourceServer` in one call, plus the on-chain recovery of settlements a facilitator misreports and once-only delivery.
@@ -133,7 +133,7 @@ What it does not check: the hosted badge service, endpoints not linked from the 
 
 ## Built to fail closed
 
-Tests, run in CI on every push (the contract's whenever it changes): 179 for the gateway (TypeScript), 29 for the guard package, 40 for the seller package, 25 for the Python API and verifier, 10 for the v2 contract and 14 for the escrow contract (Rust).
+Tests, run in CI on every push (the contract's whenever it changes; [test runs on `main`](https://github.com/jiahaoc040-ai/veriflow/actions/workflows/test.yml?query=branch%3Amain), each named by its commit, which `/health` also reports): 211 for the gateway (TypeScript), 29 for the guard package, 40 for the seller package, 25 for the Python API and verifier, 10 for the v2 contract and 14 for the escrow contract (Rust).
 
 - A node error, an unreachable registry, a changed card or a revoked binding stops the payment before it settles.
 - The buyer's checks run in an x402 client hook, so a failing seller is never signed for.
