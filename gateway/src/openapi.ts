@@ -24,6 +24,8 @@ export function openApi(o: { publicUrl: string; network: string; priceMicroCcd: 
       version: "1.0.0",
       description: `x402 seller on Concordium (agent #${o.agentTokenId}). Paid: a pre-payment check of any x402 seller, and a daily BTC/ETH regime call committed on-chain before its outcome. Every route below except the paid ones is free.`,
       license: { name: "MIT" },
+      // Read by agents (and x402 Doctor) to judge whether this service fits their task
+      "x-guidance": `Call GET /check?url=<seller's paid URL> (add &network=mainnet for a Concordium mainnet seller) before paying any other x402 seller. It returns would_pay true or false with each check: the seller is registered and Active in the Concordium CIS-8004 Agent Registry, its badge and Agent Card hash match the chain, and the payTo it asks for is that agent's on-chain wallet or a key bound to its owner in CIS-8. Pay only when would_pay is true. Costs ${price}; a check that cannot be completed is not charged, and each delivered verdict is recorded on-chain (GET /delivery/{payment tx}). GET /signal/{asset} sells a daily BTC/ETH regime call committed on-chain before its outcome; it is a worked example, not trading advice.`,
     },
     servers: [{ url: o.publicUrl }],
     paths: {
