@@ -114,7 +114,7 @@ export function publicOps(api: PublicApi, readSettled: ReturnType<typeof createC
       if (r.status !== 402 || !header) throw new Error(`expected an x402 402 response, got HTTP ${r.status}`);
       return {
         endpoint: `${api.gateway}/signal/{BTC|ETH}`,
-        protocol: "x402 v2, Concordium exact scheme, fees sponsored by VeriFlow's facilitator",
+        protocol: "x402 v2, Concordium exact scheme; the fee is paid by the facilitator named in extra.feePayer (Concordium's hosted testnet facilitator)",
         accepts: decodePaymentRequiredHeader(header).accepts,
         before_paying: [
           `The paying account's owner proves once, with the Concordium wallet, age >= 18 and not resident in a restricted country: ${api.gateway}/verify`,
