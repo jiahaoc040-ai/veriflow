@@ -109,10 +109,11 @@ type Quote = { memo: string; claim_token: string };
 async function reconnecting<T>(w: Wallet, send: () => Promise<T>): Promise<T> {
   try { return await send(); } catch (e) {
     if (!/not whitelisted|not allowlisted|not connected/i.test(e instanceof Error ? e.message : String(e))) throw e;
-    step(null, "Your wallet has not connected this site yet: approve the connection in the wallet window, then confirm the transaction…");
+    const li = step(null, "Your wallet has not connected this site yet: approve the connection in the wallet window, then confirm the transaction…");
     try { await w.connect(); } catch { /* the wallet shows its own error */ }
     if (w.requestAccounts) await w.requestAccounts().catch(() => undefined);
-    try { return await send(); } catch (e2) {
+    try { const r = await send(); li.className = "ok"; li.innerHTML = "✅ The wallet connected this site"; return r; } catch (e2) {
+      li.className = "bad"; li.innerHTML = "❌ The wallet did not connect this site";
       if (/not whitelisted|not allowlisted|not connected/i.test(e2 instanceof Error ? e2.message : String(e2))) throw new Error("The wallet still has not connected this site. Open the Concordium Browser Wallet, connect veriflow-yrhp.onrender.com to the paying account (Connected sites), reload this page and try again. Nothing was paid.");
       throw e2;
     }
