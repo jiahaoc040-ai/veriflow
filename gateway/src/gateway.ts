@@ -536,17 +536,21 @@ app.get("/signal/:asset", async (req, res) => {
 });
 // The paid seller check: what a buyer agent needs before paying someone else. Same checks as the free demo (Try 3) and MCP
 // check_seller; here it is the product, paid like the signal. A refused or failed check answers 4xx/5xx, so x402 does not settle
+/** The paid check's exact response body (its SHA-256 goes into the delivery record) */
+async function checkResponseText(url: string, network: "testnet" | "mainnet", client: string, lookup: string): Promise<string> {
+  const verdict = (await hostedSellerCheck(url, { method: "GET" }, network, undefined, client)) as Record<string, unknown>;
+  return JSON.stringify({
+    ...verdict,
+    checked_by: { agent: AGENT_TOKEN_ID, registry: `<${AGENT_REGISTRY.index},${AGENT_REGISTRY.subindex}>`, package: "concordium-x402-guard", reads: network === "mainnet" ? "a Concordium mainnet node" : "a Concordium testnet node" },
+    delivery_record: { lookup, note: "the seller's anchoring account records veriflow:delivery:v1:<payment>:check:<SHA-256 of this exact response body>" },
+  });
+}
 app.get("/check", async (req, res) => {
   const url = String(req.query.url ?? "");
   const network = req.query.network === "mainnet" ? "mainnet" : "testnet";
   if (!/^https:\/\//.test(url) || url.length > 2048) return res.status(400).json({ error: "bad_url", message: "url: the seller's paid https URL, e.g. /check?url=https://seller.example/api/thing" });
   try {
-    const verdict = (await hostedSellerCheck(url, { method: "GET" }, network, undefined, clientKey(visitorIp(req)) ?? "paid")) as Record<string, unknown>;
-    const text = JSON.stringify({
-      ...verdict,
-      checked_by: { agent: AGENT_TOKEN_ID, registry: `<${AGENT_REGISTRY.index},${AGENT_REGISTRY.subindex}>`, package: "concordium-x402-guard", reads: network === "mainnet" ? "a Concordium mainnet node" : "a Concordium testnet node" },
-      delivery_record: { lookup: `${PUBLIC_URL}/delivery/<payment transaction hash>`, note: "after settlement the seller's anchoring account records veriflow:delivery:v1:<payment tx>:check:<SHA-256 of this exact response body>; the hash is also in the X-Response-SHA256 header" },
-    });
+    const text = await checkResponseText(url, network, clientKey(visitorIp(req)) ?? "paid", `${PUBLIC_URL}/delivery/<payment transaction hash>`);
     // The verdict is tied to the payment on-chain: the SHA-256 of these exact bytes goes into the delivery record
     const sha = sha256Hex(text);
     res.locals.delivery = { resource: "check", sha256: sha, body: text };
@@ -773,6 +777,19 @@ const sale = ESCROW_ON
             }
           : undefined,
         proofOf: (account) => eligibility.status(account)?.auditAnchorTx,
+        // A seller check bought through the escrow (/buy, "Check a seller"): run once per escrow, recorded on-chain, the same body on every collect
+        serveCheck: async (url, network, id) => {
+          const ref = `escrow-${ESCROW_CONTRACT}-${id}`;
+          const prev = await deliveries.get(ref);
+          if (prev?.body) return { status: 200, body: { ...JSON.parse(prev.body), delivery_record_tx: prev.tx } };
+          try {
+            const text = await checkResponseText(url, network, `escrow-${id}`, `${PUBLIC_URL}/delivery/${ref}`);
+            const e = await deliveries.record(ref, "check", sha256Hex(text), text);
+            return { status: 200, body: { ...JSON.parse(text), delivery_record_tx: e.tx, response_sha256: sha256Hex(text) } };
+          } catch (e) {
+            return { status: 422, body: { error: "check_failed", message: `${e instanceof Error ? e.message : String(e)}. Your escrow is paid and released; ask again with the same escrow_id, claim_token and URL.` } };
+          }
+        },
         onDelivered: (id, _asset, body) => {
           const sold = deliveredCall(body);
           if (!sold) return;

@@ -23,7 +23,7 @@
  * so watching the chain does not let anyone else collect the signal.
  */
 import express from "express";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { RateLimiter } from "./security.js";
 import type { EscrowRecord } from "./escrow.js";
 
@@ -41,6 +41,8 @@ export type EscrowSaleOptions = {
   secret?: Buffer;
   readEscrow: (id: bigint) => Promise<EscrowRecord | null>;
   serveSignal: (asset: string) => Promise<{ status: number; body: Record<string, unknown> }>;
+  /** Sell the seller check too (asset CHECK): run it for this URL after the escrow is released; the same escrow id must get the same answer */
+  serveCheck?: (url: string, network: "testnet" | "mainnet", escrowId: bigint) => Promise<{ status: number; body: Record<string, unknown> }>;
   isAccount: (s: string) => boolean;
   checkBuyer?: SaleBuyerCheck;
   /** The buyer's current audit record (VAA) transaction, to link the one named in the memo at delivery */
@@ -80,7 +82,16 @@ export type Quote = {
 const ASSET = /^[A-Z]{2,10}$/;
 // vf1:<asset>:<pay before, base 36 seconds>:<random>[:<first 16 hex of the buyer's audit record (VAA) tx>]; at most 64 bytes
 // vf1:<asset>:<pay before>:<random>[:<as_of, YYYYMMDD>][:<proof record>]: the as_of binds the purchase to one day's call
-const MEMO = /^vf1:([A-Z]{2,10}):([0-9a-z]{1,10}):([0-9a-f]{8,12})(?::(\d{8}))?(?::([0-9a-f]{16}))?$/;
+// For a check (asset CHECK) the fourth part is t|m (network) and the first 8 hex of SHA-256(url): the memo binds the purchase to one URL
+const MEMO = /^vf1:([A-Z]{2,10}):([0-9a-z]{1,10}):([0-9a-f]{8,12})(?::(\d{8}|[tm][0-9a-f]{8}))?(?::([0-9a-f]{16}))?$/;
+export type CheckTarget = { url: string; network: "testnet" | "mainnet" };
+const CHECK = "CHECK";
+const checkTag = (c: CheckTarget) => `${c.network === "mainnet" ? "m" : "t"}${createHash("sha256").update(c.url).digest("hex").slice(0, 8)}`;
+const validCheck = (c?: { url?: unknown; network?: unknown }): CheckTarget | null => {
+  const url = typeof c?.url === "string" ? c.url.trim() : "";
+  if (!/^https:\/\/\S+$/.test(url) || url.length > 2048) return null;
+  return { url, network: c?.network === "mainnet" ? "mainnet" : "testnet" };
+};
 const DAY_MS = 86_400_000;
 /** The call on sale at time t is for the previous UTC day's close (api.py _v2_signal) */
 const asOfAt = (t: number) => new Date(Math.floor(t / DAY_MS) * DAY_MS - DAY_MS).toISOString().slice(0, 10);
@@ -95,9 +106,11 @@ export function escrowSale(o: EscrowSaleOptions) {
   const claimOf = (memo: string, buyer: string) => createHmac("sha256", secret).update(`${memo}|${buyer}`).digest("hex").slice(0, 32);
   const sameToken = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-  async function quote(assetIn: string, buyer: string, wantWallet = false): Promise<{ ok: true; quote: Quote } | { ok: false; status: number; error: string; message: string }> {
+  async function quote(assetIn: string, buyer: string, wantWallet = false, checkIn?: { url?: unknown; network?: unknown }): Promise<{ ok: true; quote: Quote } | { ok: false; status: number; error: string; message: string }> {
     const asset = assetIn.toUpperCase();
     if (!ASSET.test(asset)) return { ok: false, status: 400, error: "bad_asset", message: "asset: 2–10 letters, e.g. BTC" };
+    const check = asset === CHECK ? validCheck(checkIn) : null;
+    if (asset === CHECK && (!o.serveCheck || !check)) return { ok: false, status: 400, error: "bad_url", message: o.serveCheck ? "url: the seller's paid https URL (and network=mainnet for a mainnet seller)" : "Checks are not sold through the escrow here." };
     if (!o.isAccount(buyer)) return { ok: false, status: 400, error: "bad_buyer", message: "buyer: the Concordium account that will pay into the escrow" };
     let proofRef: string | undefined;
     if (o.checkBuyer) {
@@ -108,11 +121,11 @@ export function escrowSale(o: EscrowSaleOptions) {
     const t0 = now();
     // The call changes at 00:00 UTC: no quote that could be paid and collected across that boundary
     const untilMidnight = DAY_MS - (t0 % DAY_MS);
-    if (untilMidnight < ttl + 5 * 60_000) return { ok: false, status: 503, error: "day_rollover", message: `The call changes at 00:00 UTC; quotes resume then (in ${Math.ceil(untilMidnight / 60_000)} min).` };
+    if (!check && untilMidnight < ttl + 5 * 60_000) return { ok: false, status: 503, error: "day_rollover", message: `The call changes at 00:00 UTC; quotes resume then (in ${Math.ceil(untilMidnight / 60_000)} min).` };
     const payBefore = t0 + ttl;
     const asOf = asOfAt(t0);
     // The memo carries the buyer's proof record, so the payment transaction itself names the zero-knowledge check it relied on
-    const memo = `vf1:${asset}:${Math.floor(payBefore / 1000).toString(36)}:${randomBytes(4).toString("hex")}:${asOf.replace(/-/g, "")}${proofRef ? `:${proofRef.slice(0, 16)}` : ""}`;
+    const memo = `vf1:${asset}:${Math.floor(payBefore / 1000).toString(36)}:${randomBytes(4).toString("hex")}:${check ? checkTag(check) : asOf.replace(/-/g, "")}${proofRef ? `:${proofRef.slice(0, 16)}` : ""}`;
     let walletPart: Quote["wallet"];
     if (o.wallet && wantWallet) {
       const e = await o.wallet.energy(buyer, "pay", o.tokenId, minutes, memo, o.priceMicroCcd);
@@ -137,13 +150,15 @@ export function escrowSale(o: EscrowSaleOptions) {
         steps: [
           `pay: call ${o.contract} pay(token_id, minutes, memo) from ${buyer} with ${Number(o.priceMicroCcd) / 1e6} CCD attached, before pay_before`,
           "release: call release(escrow_id) from the same account; the contract reads the registry again and pays the recorded wallet",
-          "deliver: POST /escrow-sale/<asset>/deliver with {escrow_id, claim_token}; keep claim_token private",
+          check
+            ? "deliver: POST /escrow-sale/CHECK/deliver with {escrow_id, claim_token, url, network}; keep claim_token private"
+            : "deliver: POST /escrow-sale/<asset>/deliver with {escrow_id, claim_token}; keep claim_token private",
         ],
       },
     };
   }
 
-  async function deliver(assetIn: string, idIn: string, claim: string): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function deliver(assetIn: string, idIn: string, claim: string, checkIn?: { url?: unknown; network?: unknown }): Promise<{ status: number; body: Record<string, unknown> }> {
     const asset = assetIn.toUpperCase();
     const no = (status: number, error: string, message: string) => ({ status, body: { error, message } });
     if (!ASSET.test(asset)) return no(400, "bad_asset", "asset: 2–10 letters, e.g. BTC");
@@ -167,6 +182,13 @@ export function escrowSale(o: EscrowSaleOptions) {
     if (e.state === "Refunded") return no(410, "refunded", `Escrow ${id} was refunded to the buyer.`);
     if (e.paidTo !== o.payTo) return no(403, "paid_elsewhere", `Escrow ${id} paid ${e.paidTo}, not the seller.`);
 
+    if (asset === CHECK) {
+      const check = validCheck(checkIn);
+      if (!o.serveCheck || !check || m[4] !== checkTag(check)) return no(403, "not_your_purchase", "This escrow was not paid for a check of this URL and network.");
+      const c = await o.serveCheck(check.url, check.network, id);
+      if (c.status !== 200) return c;
+      return { status: 200, body: { ...c.body, payment: { via: "escrow", contract: o.contract, escrow_id: id.toString(), buyer: e.buyer, state: e.state, agent: o.tokenId.toString(), paid_to: e.paidTo, checked: "read back from the escrow contract before the check was run: paid for this agent with this quote's memo (which names the URL) by the quoted buyer, and paid out to the wallet the registry named" } } };
+    }
     const s = await o.serveSignal(asset);
     if (s.status !== 200) return s;
     // One payment, one day's call: the one on sale when the quote was issued
@@ -219,7 +241,7 @@ export function escrowSale(o: EscrowSaleOptions) {
   router.get("/escrow-sale/:asset/quote", async (req, res) => {
     if (limited(perIpQuote, req, res)) return;
     try {
-      const q = await quote(String(req.params.asset), String(req.query.buyer ?? ""), req.query.wallet === "1");
+      const q = await quote(String(req.params.asset), String(req.query.buyer ?? ""), req.query.wallet === "1", { url: req.query.url, network: req.query.network });
       if (!q.ok) return res.status(q.status).json({ error: q.error, message: q.message });
       res.json(q.quote);
     } catch (e) {
@@ -232,7 +254,7 @@ export function escrowSale(o: EscrowSaleOptions) {
     if (!req.is("application/json")) return res.status(415).json({ error: "json_only" });
     if (limited(perIpDeliver, req, res)) return;
     try {
-      const d = await deliver(String(req.params.asset), String(req.body?.escrow_id ?? ""), String(req.body?.claim_token ?? ""));
+      const d = await deliver(String(req.params.asset), String(req.body?.escrow_id ?? ""), String(req.body?.claim_token ?? ""), { url: req.body?.url, network: req.body?.network });
       res.status(d.status).json(d.body);
     } catch (e) {
       log(`escrow sale delivery failed: ${e instanceof Error ? e.message : e}`);

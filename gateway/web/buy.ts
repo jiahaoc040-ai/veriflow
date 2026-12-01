@@ -46,8 +46,11 @@ const SAVE = "veriflow-wallet-buy";
 const save = (v: unknown) => { try { sessionStorage.setItem(SAVE, JSON.stringify(v)); } catch { /* private mode */ } };
 const load = () => { try { return JSON.parse(sessionStorage.getItem(SAVE) ?? "null"); } catch { return null; } };
 
-async function run(asset: string) {
-  const go = document.querySelectorAll<HTMLButtonElement>("button[data-asset]");
+type Check = { url: string; network: string };
+const checkQuery = (c?: Check) => (c ? `&url=${encodeURIComponent(c.url)}&network=${encodeURIComponent(c.network)}` : "");
+
+async function run(asset: string, check?: Check) {
+  const go = document.querySelectorAll<HTMLButtonElement>("button[data-asset], #buyCheck");
   go.forEach((b) => (b.disabled = true));
   $("steps").innerHTML = "";
   $("signal").innerHTML = "";
@@ -62,7 +65,7 @@ async function run(asset: string) {
     explorer = cfg.explorer ?? explorer;
 
     const s1 = step(null, "Asking the seller for a quote (it re-checks your account's zero-knowledge proof first)…");
-    const qr = await fetch(`/escrow-sale/${asset}/quote?buyer=${encodeURIComponent(account)}&wallet=1`);
+    const qr = await fetch(`/escrow-sale/${asset}/quote?buyer=${encodeURIComponent(account)}&wallet=1${checkQuery(check)}`);
     const q = await json(qr);
     if (!qr.ok) {
       s1.className = "bad";
@@ -78,7 +81,7 @@ async function run(asset: string) {
     }
     s1.className = "ok";
     s1.innerHTML = `✅ Quote: ${Number(q.amount_micro_ccd) / 1e6} CCD for agent #${esc(q.token_id)} through ${esc(q.contract)}, memo <span class="mono">${esc(q.memo)}</span>${q.buyer_proof ? ` — its last part names your ${txa(q.buyer_proof.audit_record_tx, "proof record")}` : ""}`;
-    save({ asset, account, q });
+    save({ asset, account, q, check });
 
     const address = ContractAddress.create(BigInt(cfg.contract.index), BigInt(cfg.contract.subindex));
     const schema = { type: "module", value: cfg.schema };
@@ -92,7 +95,7 @@ async function run(asset: string) {
     s2.className = "ok";
     s2.innerHTML = `✅ Paid into the escrow: ${txa(payTx, "pay transaction")}`;
 
-    await finish(w, cfg, asset, account, q);
+    await finish(w, cfg, asset, account, q, check);
   } catch (e) {
     step(false, esc(e instanceof Error ? e.message : String(e)));
   } finally {
@@ -104,7 +107,7 @@ type Quote = { memo: string; claim_token: string };
 type Cfg = { contract: { index: string; subindex: string }; name: string; schema: string };
 
 /** After the pay: find the escrow, release it from the wallet, collect. Also the resume path after a reload */
-async function finish(w: Wallet, cfg: Cfg, asset: string, account: string, q: Quote) {
+async function finish(w: Wallet, cfg: Cfg, asset: string, account: string, q: Quote, check?: Check) {
   const s3 = step(null, "Waiting for the pay to finalize and finding your escrow…");
   let found: { escrow_id: string; state: string; late?: boolean; release_energy: string | null; release_error: string | null } | null = null;
   for (let i = 0; i < 40 && !found; i++) {
@@ -115,7 +118,7 @@ async function finish(w: Wallet, cfg: Cfg, asset: string, account: string, q: Qu
   if (!found) throw new Error(`Your escrow was not found yet. If the pay transaction above succeeded, the CCD are held for you in the contract, not lost: keep this tab, or note memo ${q.memo} and claim token ${q.claim_token}, and press “Resume” later.`);
   s3.className = "ok";
   s3.innerHTML = `✅ Escrow ${esc(found.escrow_id)} is ${esc(found.state)}, recorded for #1313's wallet`;
-  save({ asset, account, q, id: found.escrow_id });
+  save({ asset, account, q, check, id: found.escrow_id });
 
   if (found.state === "Held") {
     if (found.late) throw new Error(`The pay arrived after the quote expired, so this page will not release it (the seller would not deliver). Refund escrow ${found.escrow_id} from your wallet before its claim window opens; the CCD are still yours.`);
@@ -130,14 +133,26 @@ async function finish(w: Wallet, cfg: Cfg, asset: string, account: string, q: Qu
     s4.className = "ok";
     s4.innerHTML = `✅ Released: ${txa(relTx, "release transaction")}`;
   }
-  await collect(asset, found.escrow_id, q.claim_token);
+  await collect(asset, found.escrow_id, q.claim_token, check);
 }
 
-async function collect(asset: string, id: string, claim: string) {
-  const s5 = step(null, "Collecting the call: the seller reads your escrow back from the contract before handing it over…");
+async function collect(asset: string, id: string, claim: string, check?: Check) {
+  const s5 = step(null, check ? "Collecting the check: the seller reads your escrow back from the contract, then checks your seller on Concordium…" : "Collecting the call: the seller reads your escrow back from the contract before handing it over…");
   for (let i = 0; i < 40; i++) {
-    const d = await fetch(`/escrow-sale/${asset}/deliver`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ escrow_id: id, claim_token: claim }) });
+    const d = await fetch(`/escrow-sale/${asset}/deliver`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ escrow_id: id, claim_token: claim, ...(check ?? {}) }) });
     const b = await json(d);
+    if (d.ok && check) {
+      s5.className = "ok";
+      s5.innerHTML = `✅ Delivered after the seller read escrow ${esc(id)} back: ${esc(b.payment?.state)}, paid to ${esc(String(b.payment?.paid_to).slice(0, 10))}…`;
+      const checks = (b.checks ?? []) as { name: string; ok: boolean; detail: string }[];
+      const fail = checks.find((c) => !c.ok);
+      $("signal").innerHTML = `<p class="result ${b.would_pay ? "ok" : "bad"}">${b.would_pay ? "Would pay: every check passes." : `Would not pay${fail ? `: “${esc(fail.name)}” fails` : ""}.`}</p>
+        <p class="links muted">${b.network === "mainnet" ? "Concordium mainnet · " : ""}${b.agent ? `agent #${esc(b.agent)} · ` : ""}${esc(check.url)}</p>
+        <ul>${checks.map((c) => `<li class="${c.ok ? "ok" : "bad"}">${c.ok ? "✅" : "❌"} ${esc(c.name)} <span class="mono muted">${esc(String(c.detail).slice(0, 200))}</span></li>`).join("")}</ul>
+        <p class="links">${b.delivery_record_tx ? `Recorded on-chain: ${txa(b.delivery_record_tx, "delivery record")} · ` : ""}<a href="/delivery/escrow-13171-${esc(id)}">the exact verdict and its hash</a></p>`;
+      try { sessionStorage.removeItem(SAVE); } catch { /* ignore */ }
+      return;
+    }
     if (d.ok) {
       s5.className = "ok";
       s5.innerHTML = `✅ Delivered after the seller read escrow ${esc(id)} back: ${esc(b.payment?.state)}, paid to ${esc(String(b.payment?.paid_to).slice(0, 10))}…`;
@@ -186,6 +201,14 @@ $("choose").addEventListener("click", async () => {
   catch (e) { $("accountNote").textContent = e instanceof Error ? e.message : String(e); }
 });
 document.querySelectorAll<HTMLButtonElement>("button[data-asset]").forEach((b) => b.addEventListener("click", () => run(b.dataset.asset!)));
+// A seller check, bought the same way: the memo names the URL and network, so the purchase is for this check only
+$("buyCheck").addEventListener("click", () => {
+  const url = (document.getElementById("checkUrl") as HTMLInputElement).value.trim();
+  const network = (document.getElementById("checkNet") as HTMLSelectElement).value;
+  if (!/^https:\/\/\S+$/.test(url)) { $("steps").innerHTML = ""; step(false, "Paste the seller's paid https URL first."); return; }
+  void run("CHECK", { url, network });
+});
+document.querySelectorAll<HTMLAnchorElement>(".checkEx").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); (document.getElementById("checkUrl") as HTMLInputElement).value = a.dataset.url!; (document.getElementById("checkNet") as HTMLSelectElement).value = a.dataset.net!; }));
 // A purchase started in this tab and not collected (e.g. a reload after the pay): find it again, release if needed, collect
 const pending = load();
 if (pending?.q?.claim_token && pending?.account) {
@@ -198,7 +221,7 @@ if (pending?.q?.claim_token && pending?.account) {
       const cfg = await json(await fetch("/escrow-sale/wallet-config"));
       if (cfg.error) throw new Error(cfg.message ?? cfg.error);
       explorer = cfg.explorer ?? explorer;
-      await finish(w, cfg, pending.asset, pending.account, pending.q);
+      await finish(w, cfg, pending.asset, pending.account, pending.q, pending.check);
     } catch (e) { step(false, esc(e instanceof Error ? e.message : String(e))); }
   });
   $("resume").appendChild(b);

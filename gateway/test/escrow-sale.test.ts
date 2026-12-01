@@ -213,3 +213,36 @@ test("after a delivery the sale reports it once per collect, and adds what the h
   assert.deepEqual(d.body.delivery_record, { ref: "escrow-13171-30" });
   assert.deepEqual(seen, ["30 BTC"]);
 });
+
+test("a seller check bought through the escrow: the memo binds the URL and network; delivered only for that URL, after release", async () => {
+  const escrows = new Map<bigint, EscrowRecord>();
+  const runs: string[] = [];
+  const t = Date.parse("2026-11-29T23:55:00Z"); // no day-rollover pause for checks
+  const sale = escrowSale({
+    contract: "<13171,0>", explorer: "https://x", tokenId: 1313n, payTo: SELLER, priceMicroCcd: 1_000_000n, secret: Buffer.from("s"),
+    readEscrow: async (id) => escrows.get(id) ?? null,
+    serveSignal: async () => ({ status: 200, body: {} }),
+    serveCheck: async (url, network, id) => { runs.push(`${url} ${network} ${id}`); return { status: 200, body: { would_pay: true } }; },
+    isAccount: (a) => a.length === 50,
+    now: () => t,
+  });
+  assert.equal((await sale.quote("CHECK", BUYER, false, { url: "http://no" })).ok, false);
+  const q = await sale.quote("CHECK", BUYER, false, { url: "https://seller.example/paid", network: "mainnet" });
+  assert.equal(q.ok, true);
+  if (!q.ok) return;
+  assert.match(q.quote.memo, /^vf1:CHECK:[0-9a-z]+:[0-9a-f]{8}:m[0-9a-f]{8}$/);
+  assert.ok(Buffer.byteLength(q.quote.memo + ":" + "a".repeat(16)) <= 64);
+  escrows.set(40n, { buyer: BUYER, tokenId: "1313", amountMicroCcd: 1_000_000n, paidAt: new Date(t), claimAfter: new Date(t), walletAtPay: SELLER, state: "Held", paidTo: null, memo: q.quote.memo });
+  const target = { url: "https://seller.example/paid", network: "mainnet" };
+  assert.equal((await sale.deliver("CHECK", "40", q.quote.claim_token, target)).status, 409);
+  escrows.set(40n, { ...escrows.get(40n)!, state: "Released", paidTo: SELLER });
+  assert.equal((await sale.deliver("CHECK", "40", q.quote.claim_token, { url: "https://other.example", network: "mainnet" })).status, 403);
+  assert.equal((await sale.deliver("CHECK", "40", q.quote.claim_token, { url: target.url, network: "testnet" })).status, 403);
+  const d = await sale.deliver("CHECK", "40", q.quote.claim_token, target);
+  assert.equal(d.status, 200);
+  assert.equal(d.body.would_pay, true);
+  assert.equal((d.body.payment as any).escrow_id, "40");
+  assert.deepEqual(runs, ["https://seller.example/paid mainnet 40"]);
+  // a call quote cannot be used to collect a check, and the other way round
+  assert.equal((await sale.deliver("BTC", "40", q.quote.claim_token)).status, 403);
+});
