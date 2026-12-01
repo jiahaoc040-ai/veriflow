@@ -86,12 +86,12 @@ async function run(asset: string, check?: Check) {
     const address = ContractAddress.create(BigInt(cfg.contract.index), BigInt(cfg.contract.subindex));
     const schema = { type: "module", value: cfg.schema };
     const s2 = step(null, "Pay: confirm in your wallet. The contract reads the Agent Registry and holds the CCD only for #1313's registered wallet…");
-    const payTx = await w.sendTransaction(account, AccountTransactionType.Update, {
+    const payTx = await reconnecting(w, () => w.sendTransaction(account, AccountTransactionType.Update, {
       amount: CcdAmount.fromMicroCcd(BigInt(q.amount_micro_ccd)),
       address,
       receiveName: ReceiveName.fromString(`${cfg.name}.pay`),
       maxContractExecutionEnergy: Energy.create(BigInt(q.wallet.pay_energy)),
-    }, q.wallet.pay_parameters, schema);
+    }, q.wallet.pay_parameters, schema));
     s2.className = "ok";
     s2.innerHTML = `✅ Paid into the escrow: ${txa(payTx, "pay transaction")}`;
 
@@ -104,6 +104,20 @@ async function run(asset: string, check?: Check) {
 }
 
 type Quote = { memo: string; claim_token: string };
+
+/** The wallet refuses to sign for a site it has not connected ("Site is not whitelisted"): ask it to connect this site, then try once more */
+async function reconnecting<T>(w: Wallet, send: () => Promise<T>): Promise<T> {
+  try { return await send(); } catch (e) {
+    if (!/not whitelisted|not allowlisted|not connected/i.test(e instanceof Error ? e.message : String(e))) throw e;
+    step(null, "Your wallet has not connected this site yet: approve the connection in the wallet window, then confirm the transaction…");
+    try { await w.connect(); } catch { /* the wallet shows its own error */ }
+    if (w.requestAccounts) await w.requestAccounts().catch(() => undefined);
+    try { return await send(); } catch (e2) {
+      if (/not whitelisted|not allowlisted|not connected/i.test(e2 instanceof Error ? e2.message : String(e2))) throw new Error("The wallet still has not connected this site. Open the Concordium Browser Wallet, connect veriflow-yrhp.onrender.com to the paying account (Connected sites), reload this page and try again. Nothing was paid.");
+      throw e2;
+    }
+  }
+}
 type Cfg = { contract: { index: string; subindex: string }; name: string; schema: string };
 
 /** After the pay: find the escrow, release it from the wallet, collect. Also the resume path after a reload */
@@ -124,12 +138,12 @@ async function finish(w: Wallet, cfg: Cfg, asset: string, account: string, q: Qu
     if (found.late) throw new Error(`The pay arrived after the quote expired, so this page will not release it (the seller would not deliver). Refund escrow ${found.escrow_id} from your wallet before its claim window opens; the CCD are still yours.`);
     if (!found.release_energy) throw new Error(`The contract would refuse the release now (${found.release_error}). The CCD stay in escrow ${found.escrow_id}; you can refund it from your wallet before its claim window opens.`);
     const s4 = step(null, "Release: confirm in your wallet. The contract reads the registry again and pays only the wallet it recorded…");
-    const relTx = await w.sendTransaction(account, AccountTransactionType.Update, {
+    const relTx = await reconnecting(w, () => w.sendTransaction(account, AccountTransactionType.Update, {
       amount: CcdAmount.zero(),
       address: ContractAddress.create(BigInt(cfg.contract.index), BigInt(cfg.contract.subindex)),
       receiveName: ReceiveName.fromString(`${cfg.name}.release`),
-      maxContractExecutionEnergy: Energy.create(BigInt(found.release_energy)),
-    }, Number(found.escrow_id), { type: "module", value: cfg.schema });
+      maxContractExecutionEnergy: Energy.create(BigInt(found.release_energy!)),
+    }, Number(found.escrow_id), { type: "module", value: cfg.schema }));
     s4.className = "ok";
     s4.innerHTML = `✅ Released: ${txa(relTx, "release transaction")}`;
   }
