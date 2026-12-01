@@ -633,7 +633,7 @@ app.get("/delivery/:ref", limitRead, async (req, res) => {
   const ref = String(req.params.ref).replace(/^0x/i, "").toLowerCase();
   if (!/^([0-9a-f]{64}|escrow-\d{1,10}-\d{1,19})$/.test(ref)) return res.status(400).json({ error: "bad_ref", message: "/delivery/<payment transaction hash> or /delivery/escrow-<contract>-<escrow id>" });
   const e = await deliveries.get(ref);
-  if (!e) return res.status(404).json({ error: "not_recorded", message: "No delivery record for this payment on this server (yet, or since its last restart; the chain keeps a sent record either way)." });
+  if (!e) return res.status(404).json({ error: "not_recorded", message: "No delivery record for this payment on this server (not yet sent, or the payment came before delivery records began on 2026-11-30 05:44 UTC, or it was skipped; records are stored, so a sent one is always listed here)." });
   res.status(e.state === "sent" ? 200 : e.state === "sending" ? 202 : 404).json({
     ref: e.ref, resource: e.resource, sha256: e.sha256, data: e.data, state: e.state, ...(e.why ? { why: e.why } : {}),
     record_tx: e.tx, record_url: e.tx ? `${NET.explorer}/transaction/${e.tx}` : null, recorded_at: e.at,
