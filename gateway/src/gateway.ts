@@ -728,6 +728,7 @@ app.use(
         ipOf: (q) => clientKey(visitorIp(q)),
         lock: demoLock,
         recheckOf: (tx) => recheckAnchors.get(tx) ?? null,
+        deliveryOf: (tx) => deliveries.get(tx),
       })
     : demoDisabledRouter(),
 );

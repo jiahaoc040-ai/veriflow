@@ -16,7 +16,11 @@ import { pgSsl } from "./once.js";
 type Agent = {
   address: string;
   agentTokenId?: string;
-  buySignal: (asset: string) => Promise<{
+  buySignal: (asset: string) => Promise<Bought>;
+  /** Any paid route of this gateway, e.g. /check?url=… */
+  buyPath?: (path: string) => Promise<Bought>;
+};
+type Bought = {
     status: number;
     body: unknown;
     paymentExplorer?: string;
@@ -24,7 +28,6 @@ type Agent = {
     refused: boolean;
     needsVerification?: boolean;
     buyerAgentRefused?: boolean;
-  }>;
 };
 
 /** The site-wide daily budget. In memory by default; Postgres when deployed, so a restart does not reset it */
@@ -99,6 +102,8 @@ export type DemoOptions = {
   lock?: { busy: boolean };
   /** The on-chain record of the seller's re-check for a payment, once anchored (gateway.ts) */
   recheckOf?: (paymentTx: string) => { tx: string; data: string } | null;
+  /** The on-chain delivery record for a payment, once sent (gateway.ts, delivery.ts) */
+  deliveryOf?: (paymentTx: string) => Promise<{ tx: string | null; state: string; sha256: string; data: string } | undefined>;
 };
 
 const sleepMs = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -191,6 +196,64 @@ export function demoBuyRouter(o: DemoOptions) {
       lock.busy = false;
     }
   });
+  // "Check any seller": the same buyer pays for GET /check?url=<the visitor's seller>, the product itself, and the page shows the
+  // verdict with its payment and the on-chain delivery record. Same limits and budget as /demo/buy
+  const deliveryRecord = async (paymentUrl?: string | null) => {
+    const tx = paymentUrl?.match(/[0-9a-f]{64}$/)?.[0];
+    if (!tx || !o.deliveryOf) return null;
+    for (let i = 0; i < 30; i++) {
+      const d = await o.deliveryOf(tx).catch(() => undefined);
+      if (d?.tx) return { tx: d.tx, url: `${NET.explorer}/transaction/${d.tx}`, data: d.data, sha256: d.sha256, lookup: `/delivery/${tx}` };
+      if (d && d.state !== "sending") return null;
+      await sleepMs(500);
+    }
+    return null;
+  };
+  r.post("/demo/check", async (req, res) => {
+    if (!req.is("application/json") || req.get("sec-fetch-site") === "cross-site") return res.status(403).json({ error: "same_origin_json_only" });
+    const url = String(req.body?.url ?? "").trim();
+    const network = req.body?.network === "mainnet" ? "mainnet" : "testnet";
+    if (!/^https:\/\/[^\s]+$/.test(url) || url.length > 2048) return res.status(400).json({ error: "bad_url", message: "Paste the seller's paid https URL (the one that answers HTTP 402)." });
+    if (lock.busy) return res.status(429).json({ error: "busy", message: "Another visitor's purchase is running. Try again in a few seconds." });
+    const key = (o.ipOf ?? ((q) => q.ip ?? "unknown"))(req);
+    if (!perIp.take(key)) return res.status(429).json({ error: "per_ip_limit", message: `At most ${ipLimit} demo purchases per hour per visitor.`, retry_after_s: perIp.retryAfterSec(key) });
+    lock.busy = true;
+    const started = now();
+    try {
+      let ok: boolean;
+      try { ok = await counter.reserve(today(), daily); } catch (e) {
+        log(`demo check: daily counter failed: ${e instanceof Error ? e.message : e}`);
+        return res.status(503).json({ error: "counter_unavailable", message: "The demo's daily counter is unavailable right now, so nothing was bought. Try again in a minute." });
+      }
+      if (!ok) return res.status(429).json({ error: "daily_limit", message: `The demo buys at most ${daily} per UTC day. Use the free check above, or buy one yourself: npm run buyer -- check <URL> (TRY_IT.md).` });
+      agent ??= await o.makeAgent();
+      if (!agent.buyPath) return res.status(503).json({ error: "demo_disabled", message: "This buyer cannot buy checks." });
+      const b = await agent.buyPath(`/check?url=${encodeURIComponent(url)}${network === "mainnet" ? "&network=mainnet" : ""}`);
+      const v = (b.body && typeof b.body === "object" ? b.body : {}) as { would_pay?: boolean; ok?: boolean; agent?: string; summary?: string; network?: string; checks?: { name: string; ok: boolean; detail: string }[]; asks?: Record<string, unknown>; message?: string };
+      res.json({
+        buyer: { account: agent.address, agent: agent.agentTokenId },
+        seller_check: b.sellerCheck ? { ok: b.sellerCheck.ok, agent: b.sellerCheck.tokenId, payTo: b.sellerCheck.payTo, checks: b.sellerCheck.checks.map((c) => ({ ...c, detail: scrubDetail(c.detail) })) } : null,
+        refused: b.refused,
+        status: b.status,
+        payment_tx: b.status === 200 ? b.paymentExplorer ?? null : null,
+        checked: { url, network },
+        verdict: b.status === 200
+          ? { would_pay: v.would_pay ?? v.ok ?? false, agent: v.agent ?? null, summary: scrubDetail(String(v.summary ?? "")), network: v.network ?? network, asks: v.asks ?? null, checks: (v.checks ?? []).map((c) => ({ name: c.name, ok: c.ok, detail: scrubDetail(String(c.detail)) })) }
+          : null,
+        delivery_record: b.status === 200 ? await deliveryRecord(b.paymentExplorer) : null,
+        // A check that could not be completed is answered with an error, so x402 does not settle it: nothing was paid
+        error: b.status !== 200 && !b.refused ? safeErrorCode(b.body) ?? `http_${b.status}` : null,
+        message: b.status !== 200 && !b.refused && typeof v.message === "string" ? scrubDetail(v.message).slice(0, 300) : null,
+        ms: now() - started,
+        left_today: await left(),
+      });
+    } catch (e) {
+      log(`demo check: failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+      res.status(502).json({ error: "demo_failed", message: "The demo check failed. Nothing more is shown here; please try again later." });
+    } finally {
+      lock.busy = false;
+    }
+  });
   return r;
 }
 
@@ -199,5 +262,6 @@ export function demoDisabledRouter() {
   const r = express.Router();
   r.get("/demo/status", (_req, res) => res.json({ enabled: false }));
   r.post("/demo/buy", (_req, res) => res.status(503).json({ error: "demo_disabled", message: "The demo buyer is not configured on this server." }));
+  r.post("/demo/check", (_req, res) => res.status(503).json({ error: "demo_disabled", message: "The demo buyer is not configured on this server." }));
   return r;
 }

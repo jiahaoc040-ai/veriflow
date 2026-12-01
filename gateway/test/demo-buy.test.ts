@@ -120,3 +120,32 @@ test("start.sh does not leave key contents in the environment of the processes i
     assert.ok(write > 0 && unset > write && unset < start, `${v} must be unset after it is written and before any process starts`);
   }
 });
+
+test("check any seller: the buyer pays /check for the visitor's URL; verdict, payment and delivery record come back", async () => {
+  const paths: string[] = [];
+  const tx = "a".repeat(64);
+  const agent = {
+    ...okAgent([]),
+    buyPath: async (p: string) => {
+      paths.push(p);
+      if (p.includes("broken")) return { status: 422, refused: false, body: { error: "check_failed", message: "seller did not answer 402" } };
+      return { status: 200, refused: false, paymentExplorer: `https://x/transaction/${tx}`, sellerCheck: { ok: true, payTo: "3WSA", tokenId: "1313", checks: [] },
+        body: { would_pay: false, agent: "77", summary: "refused to pay: payTo is not the agent's wallet", network: "testnet", checks: [{ name: "payTo", ok: false, detail: "0xabc" }], asks: { payTo: "0xabc" } } };
+    },
+  };
+  const s = await serve(demoBuyRouter({ makeAgent: () => agent, deliveryOf: async (t) => (t === tx ? { tx: "d".repeat(64), state: "sent", sha256: "e".repeat(64), data: "veriflow:delivery:v1:x" } : undefined) }));
+  const send = (body: unknown) => fetch(`${s.url}/demo/check`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await send({ url: "http://plain.example" })).status, 400);
+  const j = await (await send({ url: "https://seller.example/api?x=1", network: "mainnet" })).json();
+  assert.deepEqual(paths, ["/check?url=https%3A%2F%2Fseller.example%2Fapi%3Fx%3D1&network=mainnet"]);
+  assert.equal(j.verdict.would_pay, false);
+  assert.equal(j.verdict.agent, "77");
+  assert.equal(j.payment_tx, `https://x/transaction/${tx}`);
+  assert.equal(j.delivery_record.tx, "d".repeat(64));
+  assert.equal(j.delivery_record.lookup, `/delivery/${tx}`);
+  const f = await (await send({ url: "https://broken.example" })).json();
+  assert.equal(f.payment_tx, null);
+  assert.equal(f.error, "check_failed");
+  assert.match(f.message, /did not answer 402/);
+  s.close();
+});
