@@ -50,4 +50,5 @@ test("openapi.json lists the paid routes with their x402 terms", () => {
   assert.equal(d.paths["/signal/{asset}"].get["x-x402"].amount, "1000000");
   assert.ok(d.paths["/delivery/{ref}"]);
   assert.ok(d.paths["/escrow-sale/{asset}/quote"]);
+  assert.match(d.info["x-guidance"], /before paying/);
 });
