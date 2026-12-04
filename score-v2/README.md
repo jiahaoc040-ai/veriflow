@@ -1,6 +1,6 @@
 ## VeriFlow scoring rule v2 — contract `<13115,0>`
 
-Run 2026-12-03T08:19:14.337Z, valid until 2026-12-04T10:19:14.337Z.
+Run 2026-12-04T08:10:56.437Z, valid until 2026-12-05T10:10:56.437Z.
 
 **Rule anchor:** verified — the scripts run here are byte-identical to the rule registered on-chain before the first commit, and the contract is the named deployment
 
@@ -8,12 +8,12 @@ Registered text: `veriflow:scoring:v2:13115:08e3b49e4e6d0a11f1d2af4c6754537d695c
 
 | | |
 |---|---|
-| Commit integrity 2026-11-21 → 2026-12-01 | 22 / 22 required slots committed |
-| Reveal integrity | 8 / 8 due calls revealed and matching Binance |
+| Commit integrity 2026-11-21 → 2026-12-02 | 24 / 24 required slots committed |
+| Reveal integrity | 10 / 10 due calls revealed and matching Binance |
 
 No failures.
 
-**Performance** (mean of overlapping 7-day returns (exit close / entry close − 1), not a daily return): 4 scored days · signal 0 · always on -0.022214 · always off 0 · x vs always on 0.022214 · 7-day returns overlap and BTC and ETH move together; independent observations are far fewer than scored days. If the labels never switched, this cannot be told apart from a constant.
+**Performance** (mean of overlapping 7-day returns (exit close / entry close − 1), not a daily return): 5 scored days · signal 0 · always on -0.034983 · always off 0 · x vs always on 0.034983 · 7-day returns overlap and BTC and ETH move together; independent observations are far fewer than scored days. If the labels never switched, this cannot be told apart from a constant.
 
 **The calls scored** (read from contract `<13115,0>` on a Concordium node; commitment = SHA-256 of the call text, revealed after 7 days):
 
@@ -29,8 +29,8 @@ No failures.
 | 2026-11-24 | ETH | `61b697d71bc14beb9bf631e7d4cffaf88621e1c67a54886f3d9aa4889ce312ed` | 2026-11-25T02:38:53.593Z | yes |
 | 2026-11-25 | BTC | `6e109510273a936650adfc170d400f073ed02f8aaa442f3c0ba62841c67bbe60` | 2026-11-26T00:42:10.495Z | yes |
 | 2026-11-25 | ETH | `3d58b5d7144fe5ef0fb3e563054f2e06c8ed06caba6fdd0b4d889065a5d6e6c4` | 2026-11-26T00:42:16.495Z | yes |
-| 2026-11-26 | BTC | `063e789ddee816cea3e19f7609e926ea5ce590ffbc0fa1c66a56fd26f4c3e996` | 2026-11-27T00:41:18.936Z | not yet |
-| 2026-11-26 | ETH | `6be71920ab5a41006fd2443dac49e1f4ed8c88f4e1e2f54be91e9d20b490dfce` | 2026-11-27T00:41:24.936Z | not yet |
+| 2026-11-26 | BTC | `063e789ddee816cea3e19f7609e926ea5ce590ffbc0fa1c66a56fd26f4c3e996` | 2026-11-27T00:41:18.936Z | yes |
+| 2026-11-26 | ETH | `6be71920ab5a41006fd2443dac49e1f4ed8c88f4e1e2f54be91e9d20b490dfce` | 2026-11-27T00:41:24.936Z | yes |
 | 2026-11-27 | BTC | `9ca2fd06ec6a9124297575d1cb1ff1699951a9df07a70e0905fdd37645b00d27` | 2026-11-28T00:14:31.830Z | not yet |
 | 2026-11-27 | ETH | `14779cf4db406be9c73770bfd73251385a9e2269e3de57ba4d2b4beebf319c85` | 2026-11-28T00:14:39.830Z | not yet |
 | 2026-11-28 | BTC | `cc14f65ff32482ad018a9c5cc51bc01e96f72271d7e6425ae23de13a5886971b` | 2026-11-29T02:18:39.830Z | not yet |
@@ -41,5 +41,7 @@ No failures.
 | 2026-11-30 | ETH | `48a59d269cd323ec8e7d7a8e533ef3d2186a23930b1f617ac574cbedec84d38f` | 2026-12-01T00:07:57.311Z | not yet |
 | 2026-12-01 | BTC | `f4b4be8a8eb011fbb0bffeda03b789f70be37367efd52c43806d26b580f61743` | 2026-12-02T00:37:08.243Z | not yet |
 | 2026-12-01 | ETH | `2f438dd87f6806bddf0ded2f1d4da22afa31a3b73f362337f394d3789ba2a123` | 2026-12-02T00:37:16.243Z | not yet |
+| 2026-12-02 | BTC | `4b44056ab081e054d694f0b5769f53563ef4fba3c969c9139a5093d60087c312` | 2026-12-03T00:07:08.605Z | not yet |
+| 2026-12-02 | ETH | `4396364688a1dbdb74d212010486a1a72af1240672b94c0c4333b673e7f3bbad` | 2026-12-03T00:07:16.605Z | not yet |
 
-Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/47065419025 · code at commit 86b39c808fd86b02d172c3b79d337c18133e2c2c
+Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/47295252918 · code at commit 86b39c808fd86b02d172c3b79d337c18133e2c2c
