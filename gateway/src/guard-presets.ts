@@ -60,7 +60,17 @@ export function guardPresetRouter(o: { publicUrl: string; deps: () => GuardDeps;
           return body;
         } catch (e) {
           (o.log ?? console.error)(`guard preset ${p.id}: ${e instanceof Error ? e.message : e}`);
-          const body = { id: p.id, name: p.name, error: "check_failed", message: "Could not reach that seller or a Concordium node just now. Nothing was paid; try again in a minute." };
+          const msg = e instanceof Error ? e.message : String(e);
+          const unreadable = /^unreadable PAYMENT-REQUIRED header from /.test(msg);
+          const no402 = unreadable ? [msg, "unreadable"] : /^expected HTTP 402 with a PAYMENT-REQUIRED header from .* got HTTP (\d+)$/.exec(msg);
+          // The seller answered, but not with an x402 v2 payment request: a finding about the seller, not an outage
+          const body = no402
+            ? {
+                id: p.id, name: p.name, who: p.who, url: p.url, network: p.mainnet ? "mainnet" : "testnet", checked_at: new Date(now()).toISOString(), asks: null, agent: null, ok: false, paid: false,
+                summary: "refused to pay: no x402 v2 payment request",
+                checks: [{ name: "answers HTTP 402 with an x402 v2 PAYMENT-REQUIRED header", ok: false, detail: no402[1] === "unreadable" ? "HTTP 402 with a PAYMENT-REQUIRED header that is not base64-encoded x402 v2 JSON, so a v2 client cannot read whom to pay" : no402[1] === "402" ? "HTTP 402, but no PAYMENT-REQUIRED header: x402 v2 carries the payment terms there, so a v2 client cannot read whom to pay" : `HTTP ${no402[1]} for this request, not 402` }],
+              }
+            : { id: p.id, name: p.name, error: "check_failed", message: "Could not reach that seller or a Concordium node just now. Nothing was paid; try again in a minute." };
           // Failures are cached too (shorter), so a seller that is down is not asked again on every click
           cache.set(p.id, { at: now() - ttl + Math.min(ttl, 30_000), body });
           return body;

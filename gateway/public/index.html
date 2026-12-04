@@ -112,6 +112,7 @@
     <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈45 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See an impostor-style seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install.</span></p>
     <p class="small limits"><b>Plainly:</b> our demo buyer pays in <b>testnet</b> CCD · the checks read sellers live on Concordium <b>mainnet</b> too · the sample BTC/ETH call has shown <b>no edge</b> (every call so far is RISK_OFF).</p>
     <p class="small outside"><b>Used outside this repo, so far:</b> another hackathon team, x402 Doctor, paid our seller through our npm guard (<a href="https://ccdexplorer.io/testnet/transaction/b5900b5944f31e505d4f7a4f3ddaac7b0a7f4761e4f0b3aedef2c52774b2982f" target="_blank" rel="noopener">payment, 29 Nov</a>) and posted its own check of this site, now a PASS (<a href="https://github.com/jiahaoc040-ai/veriflow/issues/21" target="_blank" rel="noopener">issue #21</a>) · a friend of the developer runs our GitHub Action daily in his own repository (<a href="https://github.com/tainanfamilynetflix-bit/x402-seller-watch/actions/runs/46902482279" target="_blank" rel="noopener">first run, 2 Dec</a>: x402 Doctor passes, vet402 S3 refused) · three buyer accounts outside the team. Small, and not demand.</p>
+    <p class="small outside"><b>Run it yourself, no wallet:</b> <code>npx concordium-x402-guard check https://vet402-concordium.fly.dev/s3/resource</code> → refused (payTo is not the agent's wallet) · <code>npx concordium-x402-guard check https://x402-doctor.fizzl.eu/api/v1/preflight --network mainnet --pay-network eip155:8453</code> → passes (another team, Concordium mainnet).</p>
     <p class="sub small-sub">Any x402 seller can copy another agent's name, card and badge and put its own wallet in <code>payTo</code>. VeriFlow checks every payment against Concordium before the buyer signs: the seller must be an Active agent in the on-chain Agent Registry, owned by an identity-verified person, and the money must go to that agent's own registered wallet. In our read of mainnet on 30 Nov, <b>nearly 1 in 4 Active agents (1,279 of 5,589) could not be paid under this rule</b>, mostly because they never bound a wallet on-chain (1,125): a readiness gap, not a count of impostors (<a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet" target="_blank" rel="noopener">census</a>).</p>
     <p class="sub small-sub"><b>Why Concordium:</b> every agent owner is a verified identity; a buyer can prove "18+, allowed country" in zero knowledge; and a smart contract can read the Agent Registry inside the payment itself. VeriFlow uses all three. The BTC/ETH call sold here is only a sample product: the checks are the product, shipped as two npm packages (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">buyer guard</a>, <a href="https://www.npmjs.com/package/concordium-x402-seller" target="_blank" rel="noopener">seller checks</a>) and an escrow contract.</p>
     <div class="pillars">
@@ -277,6 +278,15 @@
         <td>${c.anchor_tx ? `<button data-i="${i}">Verify</button>` : ""}</td></tr>
         <tr id="out-${i}" hidden><td colspan="6"></td></tr>`).join("") : '<tr><td colspan="6" class="muted">No signals yet.</td></tr>';
       $("rows").querySelectorAll("button[data-i]").forEach((b) => (b.onclick = () => verifyRow(rows[b.dataset.i], b.dataset.i)));
+      // The newest few rows are enough to try; the rest open on request
+      const SHOW = 6;
+      if (rows.length > SHOW) {
+        rows.forEach((_, i) => { if (i >= SHOW) { const tr = $("out-" + i).previousElementSibling; tr.hidden = true; tr.classList.add("more"); } });
+        const more = document.createElement("tr");
+        more.innerHTML = `<td colspan="6"><button id="showAll">Show all ${rows.length} commitments</button></td>`;
+        $("rows").appendChild(more);
+        $("showAll").onclick = () => { document.querySelectorAll("#rows tr.more").forEach((tr) => (tr.hidden = false)); more.remove(); };
+      }
     } catch (e) {
       $("rows").innerHTML = `<tr><td colspan="6" class="bad">${esc(e.message)}</td></tr>`;
     }
@@ -353,7 +363,9 @@
     const asset = b.dataset.asset;
     document.querySelectorAll("#demo button").forEach((x) => (x.disabled = true));
     busy(b, true);
-    const out = $("demoOut");
+    // One result per asset, so a BTC result stays on screen when ETH is bought next
+    let out = document.getElementById("demoOut-" + asset);
+    if (!out) { out = document.createElement("div"); out.id = "demoOut-" + asset; $("demoOut").prepend(out); }
     const stopTicker = ticker(out, [
       [0, `Agent #1478 asks for the ${asset} call and gets HTTP 402: who to pay, how much`],
       [3, "Checking the seller on Concordium before signing: Agent Registry, badge, Agent Card hash, payTo"],
@@ -479,9 +491,9 @@
           $("guardOut").innerHTML =
             `<p class="summary ${j.ok ? "ok" : "bad"}">${j.ok ? "✅ Would pay: every check passes." : "🛑 " + failedLine(j.checks, j.summary)}</p>` +
             (j.ok ? "" : `<p class="small muted">A refusal is not a claim of fraud: it means a paying agent could not confirm this payment on Concordium, and says which check to fix.</p>`) +
-            `<p class="small muted">${j.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${esc(j.name)} · ${esc(j.who)} · asks for ${fmtAsk(j.asks)} to <span class="mono">${esc(String(j.asks.payTo).slice(0, 14))}…</span> · checked ${esc(j.checked_at)}</p>` +
+            `<p class="small muted">${j.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${esc(j.name)} · ${esc(j.who)} ${j.asks && j.asks.payTo ? ` · asks for ${fmtAsk(j.asks)} to <span class="mono">${esc(String(j.asks.payTo).slice(0, 14))}…</span>` : ""} · checked ${esc(j.checked_at)}</p>` +
             `<details><summary class="small muted">The ${j.checks.length} checks (${passed} passed${j.ok ? "" : `, ${j.checks.length - passed} failed`})</summary><ul class="checks">${j.checks.map((c) => step(c.ok, c.name, c.detail)).join("")}</ul></details>` +
-            (j.network === "mainnet" && String(j.asks.network || "").startsWith("eip155:")
+            (j.network === "mainnet" && j.asks && String(j.asks.network || "").startsWith("eip155:")
               ? `<p class="small muted">This seller is paid on Base (${esc(j.asks.network)}${j.asks.asset && /^0x833589/i.test(j.asks.asset) ? `, ${Number(j.asks.amount) / 1e6} USDC` : ""}). A Base address cannot be an <span class="mono">agentWallet</span>, so the last check is that this key is bound to the agent's owner in CIS-8. Mainnet registries read: <a href="https://ccdexplorer.io/mainnet/contract/10082/0" target="_blank" rel="noopener">Agent Registry &lt;10082,0&gt;</a> · <a href="https://ccdexplorer.io/mainnet/contract/10081/0" target="_blank" rel="noopener">CIS-8 &lt;10081,0&gt;</a>.</p>`
               : "");
         } catch (e) {

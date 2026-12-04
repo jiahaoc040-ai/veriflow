@@ -32,6 +32,15 @@ test("only the fixed list can be checked; results are cached; a seller error is 
   const v = await (await fetch(`${s.url}/guard/check/vet402`)).json();
   assert.equal(v.error, "check_failed");
   assert.doesNotMatch(JSON.stringify(v), /10\.0\.0\.5|ECONNREFUSED/);
+  // A seller that answers without an x402 v2 payment request is refused with that reason, not reported as an outage
+  const deps2 = (): GuardDeps => ({ ...deps(), fetch: (async () => new Response("{}", { status: 402 })) as typeof fetch });
+  const app2 = express(); app2.use(guardPresetRouter({ publicUrl: "https://me.test", deps: deps2, now: () => t, log: () => {} }));
+  const h2 = app2.listen(0); const u2 = `http://127.0.0.1:${(h2.address() as { port: number }).port}`;
+  const k = await (await fetch(`${u2}/guard/check/kira`)).json();
+  h2.close();
+  assert.equal(k.ok, false);
+  assert.equal(k.asks, null);
+  assert.match(k.checks[0].detail, /no PAYMENT-REQUIRED header/);
   s.close();
 });
 

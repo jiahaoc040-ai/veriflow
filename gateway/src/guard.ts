@@ -217,7 +217,8 @@ export async function checkSellerAt(
   const res = await f(url, { ...init, redirect: "error", signal: AbortSignal.timeout(15_000) });
   const header = res.headers.get("PAYMENT-REQUIRED");
   if (res.status !== 402 || !header) throw new Error(`expected HTTP 402 with a PAYMENT-REQUIRED header from ${url}, got HTTP ${res.status}`);
-  const pr = decodePaymentRequiredHeader(header);
+  let pr: ReturnType<typeof decodePaymentRequiredHeader>;
+  try { pr = decodePaymentRequiredHeader(header); } catch { throw new Error(`unreadable PAYMENT-REQUIRED header from ${url}`); }
   const options = (pr.accepts ?? []) as Requirement[];
   const picked = prefer ? options.find((a) => a.network === prefer) : options.find((a) => a.network.startsWith("ccd:")) ?? options[0];
   if (!picked) throw new Error(`no payment option${prefer ? ` on ${prefer}` : ""}`);
