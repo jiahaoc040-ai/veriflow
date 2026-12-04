@@ -28,6 +28,7 @@
   .links { font-size:13px; margin:0 0 8px; } .links a { color:var(--accent); }
   .mono { font:12px ui-monospace,monospace; overflow-wrap:anywhere; }
   .muted { color:var(--muted); }
+  a { color:var(--accent); }
   #steps { list-style:none; padding:0; margin:0; } #steps li { margin:0 0 8px; overflow-wrap:anywhere; }
   #steps li a, #signal a { color:var(--accent); }
   pre { white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -39,13 +40,14 @@
 </head>
 <body>
 <main>
+  <p class="links"><a href="/">← VeriFlow</a></p>
   <h1>Buy with your own wallet</h1>
   <p class="sub">Your Concordium Browser Wallet (testnet) pays 1 CCD into the escrow contract <span class="mono">&lt;13171,0&gt;</span> and releases it. The contract, not this server, checks the Agent Registry twice and pays only seller agent #1313's registered wallet; the server hands over the call (or the check) after reading your escrow back from the contract. You sign two transactions; fees are yours (testnet CCD).</p>
 
   <div class="card">
     <h2>Before you start</h2>
     <ul>
-      <li>A testnet account in the Concordium Browser Wallet (Chrome Web Store) with a few CCD (the wallet's faucet).</li>
+      <li>A testnet account in the Concordium Browser Wallet (<a href="https://chromewebstore.google.com/search/concordium%20wallet" target="_blank" rel="noopener">Chrome Web Store</a>) with a few CCD (from the wallet's testnet faucet).</li>
       <li>A current eligibility proof for that account: <a href="/verify">prove it here</a> first (adult, not in a restricted country; nothing else is revealed).</li>
     </ul>
   </div>
@@ -55,7 +57,7 @@
     <label for="account">Paying account (from your wallet)</label>
     <div class="row" id="accountRow"><select id="account" disabled><option value="">—</option></select><button id="choose" class="secondary">Choose account</button></div>
     <p class="links muted" id="accountNote">Press “Choose account”: the wallet asks which accounts this site may use. If yours is missing, add it there.</p>
-    <div class="row"><button data-asset="BTC">Buy a BTC call</button><button data-asset="ETH" class="secondary">Buy an ETH call</button></div>
+    <div class="row"><button data-asset="BTC" disabled>Buy a BTC call</button><button data-asset="ETH" class="secondary" disabled>Buy an ETH call</button></div>
     <div class="row" id="resume"></div>
   </div>
 
@@ -64,7 +66,7 @@
     <p class="links muted">The same escrow and price (1 CCD), for <span class="mono">GET /check</span> on any x402 seller: is it the registered Concordium agent, and is its payTo that agent's wallet? The payment's memo names the URL, so it buys this check only. The verdict is recorded on-chain with its hash.</p>
     <label for="checkUrl">Seller's paid URL</label>
     <input id="checkUrl" type="url" placeholder="https://seller.example/paid-route">
-    <div class="row"><select id="checkNet" aria-label="Network"><option value="testnet">testnet seller</option><option value="mainnet">mainnet seller</option></select><button id="buyCheck">Buy a check</button></div>
+    <div class="row"><select id="checkNet" aria-label="Network"><option value="testnet">testnet seller</option><option value="mainnet">mainnet seller</option></select><button id="buyCheck" disabled>Buy a check</button></div>
     <p class="links muted">Try: <a href="#" class="checkEx" data-url="https://x402-doctor.fizzl.eu/api/v1/preflight" data-net="mainnet">x402 Doctor's /preflight (mainnet)</a> · <a href="#" class="checkEx" data-url="https://veriflow-yrhp.onrender.com/signal/BTC" data-net="testnet">VeriFlow's own seller</a></p>
   </div>
 

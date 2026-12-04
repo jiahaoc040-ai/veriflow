@@ -65,6 +65,8 @@
 
   /* Phones: long hashes, addresses and JSON wrap anywhere instead of widening the page */
   #demoOut, #escrowOut, #guardOut, .checks li { overflow-wrap: anywhere; }
+  .card.try { scroll-margin-top: 16px; }
+  details.small > summary { cursor: pointer; }
   .brand { flex-wrap: wrap; row-gap: 6px; }
   .net { white-space: nowrap; }
   .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -103,9 +105,10 @@
 
   <section class="hero">
     <h1>Stop AI agents from paying impostors.</h1>
-    <p class="sub">Any x402 seller can copy another agent's name, card and badge and put its own wallet in <code>payTo</code>. VeriFlow checks every payment against Concordium before the buyer signs: the seller must be an Active agent in the on-chain Agent Registry, owned by an identity-verified person, and the money must go to that agent's own registered wallet. In our read of mainnet on 30 Nov, <b>nearly 1 in 4 Active agents (1,279 of 5,589) could not be paid under this rule</b>, mostly because they never bound a wallet on-chain (1,125): a readiness gap, not a count of impostors (<a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet" target="_blank" rel="noopener">census</a>).</p>
+    <p class="sub">Before an AI agent pays another, VeriFlow checks on Concordium that the seller is the registered agent it claims to be, and that the money goes to that agent's own wallet.</p>
+    <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈30 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See an impostor-style seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install: our demo buyer pays testnet CCD.</span></p>
+    <p class="sub small-sub">Any x402 seller can copy another agent's name, card and badge and put its own wallet in <code>payTo</code>. VeriFlow checks every payment against Concordium before the buyer signs: the seller must be an Active agent in the on-chain Agent Registry, owned by an identity-verified person, and the money must go to that agent's own registered wallet. In our read of mainnet on 30 Nov, <b>nearly 1 in 4 Active agents (1,279 of 5,589) could not be paid under this rule</b>, mostly because they never bound a wallet on-chain (1,125): a readiness gap, not a count of impostors (<a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet" target="_blank" rel="noopener">census</a>).</p>
     <p class="sub small-sub"><b>Why Concordium:</b> every agent owner is a verified identity; a buyer can prove "18+, allowed country" in zero knowledge; and a smart contract can read the Agent Registry inside the payment itself. VeriFlow uses all three. The BTC/ETH call sold here is only a sample product: the checks are the product, shipped as two npm packages (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">buyer guard</a>, <a href="https://www.npmjs.com/package/concordium-x402-seller" target="_blank" rel="noopener">seller checks</a>) and an escrow contract.</p>
-    <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈30 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install: our demo buyer pays testnet CCD.</span></p>
     <div class="pillars">
       <div class="pillar"><div class="k">Before paying</div><h3>Is this really the seller?</h3><p>Registered and Active in the Agent Registry, Agent Card unchanged, and <code>payTo</code> = the agent's own on-chain wallet. A guard any x402 buyer wraps around its client.</p></div>
       <div class="pillar"><div class="k">Before delivering</div><h3>Is this buyer allowed?</h3><p>A Verify &amp; Access zero-knowledge proof (18+, allowed country) that reveals nothing else, re-checked by the seller at every payment.</p></div>
@@ -121,36 +124,37 @@
     <a class="badge" href="https://ccdexplorer.io/testnet/contract/13171/0" target="_blank" rel="noopener">Escrow &lt;13171,0&gt;: Verified build</a>
   </div>
 
-  <div class="card try" id="demo" hidden>
-    <h2><span class="step">Try 1</span>Watch an agent buy one call</h2>
-    <p class="muted lead">Our buyer agent <b>#1478</b> runs on this server. It checks this seller, agent <b>#1313</b>, on Concordium before signing anything, pays 1 testnet CCD over x402, and the seller checks it back. You pay nothing. Then your browser checks the call it bought against the chain. <span id="demoLeft"></span></p>
-    <p class="btnrow"><button class="primary" data-asset="BTC">Buy a BTC call</button> <button data-asset="ETH">Buy an ETH call</button></p>
-    <div id="demoOut"></div>
-    <p class="small muted">This button is our own buyer. Bought by accounts outside the team, from their own wallets: a tester from the hackathon Discord (account 19760), <a href="https://ccdexplorer.io/testnet/transaction/521260c308b99168ca089038aad7d19da3e7de2785c7a218acc05f06bff5d8ed" target="_blank" rel="noopener">payment</a>, settled by our own facilitator, which paid the fee from our account 19719; and a friend of the developer new to Concordium (19836), <a href="https://ccdexplorer.io/testnet/transaction/1f904fb3fbeac7c77891d535c77aec585059447d438a3bd6a9953b8b5b3b4af1" target="_blank" rel="noopener">first payment</a> and, on 27 Nov, <a href="https://ccdexplorer.io/testnet/transaction/b064e4565fce7f5d55d4f75baf4971567a564662e6cea306a2d8731488dd6241" target="_blank" rel="noopener">another</a> whose buyer check the seller <a href="https://ccdexplorer.io/testnet/transaction/e630b2945f514ba6960ba759760e4f4cee43fcdf55814127c36bfc0d36c73d39" target="_blank" rel="noopener">recorded on-chain</a>; on 30 Nov he also bought through the escrow from his browser wallet at <a href="/buy">/buy</a> (<a href="https://ccdexplorer.io/testnet/transaction/d839a0e19041fbecfc37fe2aa7f65eb319105764c8f761a7561ea72ac666cd43" target="_blank" rel="noopener">pay</a>, <a href="https://ccdexplorer.io/testnet/transaction/d5f37ed59d7e8b0ee64f9e11a6c33f0cb56c21750e3c136bec2bbbeeb92a463a" target="_blank" rel="noopener">release</a>, both signed by him). And on 29 Nov another hackathon team, x402 Doctor, bought one call with our published guard in front of its own client (<a href="https://ccdexplorer.io/testnet/transaction/b5900b5944f31e505d4f7a4f3ddaac7b0a7f4761e4f0b3aedef2c52774b2982f" target="_blank" rel="noopener">payment</a>) and posted its seller check of this site as <a href="https://github.com/jiahaoc040-ai/veriflow/issues/21" target="_blank" rel="noopener">issue #21</a>. Three outside buyers is not demand, and we do not claim it.</p>
-  </div>
-
-  <div class="card try" id="escrowDemo" hidden>
-    <h2><span class="step">Try 2</span>Buy a BTC call through the escrow contract</h2>
-    <p class="muted lead">The same buyer buys a BTC call, but the money goes through our escrow contract <a id="escrowLink" class="mono" target="_blank" rel="noopener"></a> instead of a direct transfer, so the chain, not our server, decides whether it reaches agent <b>#1313</b>. The seller quotes a memo bound to this buyer (whose zero-knowledge proof is re-checked first); the signal is handed over only after the contract has paid, read back from the contract. The contract calls the CIS-8004 Agent Registry itself: when the CCD comes in (held only for an Active agent with an <span class="mono">agentWallet</span>, which it records), and again at release (paid only to that recorded wallet, only if the registry still names it). First it is asked about three agents it must refuse; those are read-only calls, nothing is sent. You pay and sign nothing. <span id="escrowLeft"></span></p>
-    <p class="btnrow"><button class="primary" id="escrowGo">Buy BTC through the escrow</button></p>
-    <p class="small"><a href="/buy"><b>Or buy with your own wallet →</b></a> <span class="muted">Your Concordium Browser Wallet signs the pay and the release itself; the call is handed over once the contract has paid #1313.</span></p>
-    <div id="escrowOut"></div>
-    <p class="small muted">This button is our own buyer paying our own seller. Done by someone else: a friend of the developer, on his own account (19836), <a href="https://ccdexplorer.io/testnet/transaction/33bc24f4685ff27aa8f8158f94efd5eca88732fc9e04c8a45f74a27158e7587a" target="_blank" rel="noopener">paid #1313 into the escrow</a> and never released it; after the window #1313's own wallet <a href="https://ccdexplorer.io/testnet/transaction/e07f525d0887f910764de8798953eb1e3c1e292ad2088f9db6e373602e3d4e34" target="_blank" rel="noopener">claimed it</a>, the contract reading the registry again. And when a test agent's wallet was swapped after payment, the release was <a href="https://ccdexplorer.io/testnet/transaction/ce9420ab9bb1beea81691ba39bfd1864337da596b2845f1bc8a3692fb03d0af3" target="_blank" rel="noopener">refused on-chain (−22)</a> and the buyer <a href="https://ccdexplorer.io/testnet/transaction/4ec9064e34cf03f62db480fd4075641375535181f4c919a458c79df68b8d8088" target="_blank" rel="noopener">refunded</a>.</p>
-  </div>
-
-  <div class="card try" id="guardCard">
-    <h2><span class="step">Try 3</span>Check another team's seller before paying</h2>
-    <p class="small"><b>This check is also sold as an x402 resource:</b> <span class="mono">GET /check?url=&lt;seller URL&gt;</span> (add <span class="mono">&amp;network=mainnet</span>), 1 testnet CCD, after the same zero-knowledge buyer proof as the signal. An agent that pays for it gets the verdict below as JSON; a check that cannot be completed is not charged.</p>
-    <p class="muted lead">The same checks our buyer runs, as a guard any x402 agent can wrap around its own client (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">npm install concordium-x402-guard</a>). This server calls the seller, reads whom it wants to be paid, and checks that seller on Concordium. Nothing is paid. Results are cached for a minute. <b>One runs on Concordium mainnet</b>: x402 Doctor (#5120), checked live against the mainnet Agent Registry and its CIS-8 key binding by the published <code>concordium-x402-guard</code> package.</p>
-    <p id="guardButtons" class="btnrow"></p>
-    <div id="guardOut"></div>
-    <div id="paidCheck" hidden>
-      <h3>Check any seller, paid: the product itself</h3>
+  <div class="card try" id="paidCheck" hidden>
+    <h2><span class="step">Try 1</span>Buy a seller check: the product</h2>
       <p class="small muted">Paste any x402 seller's paid URL (the one that answers HTTP 402). Our buyer agent #1478 checks this site first, then pays 1 testnet CCD for <span class="mono">GET /check</span> on your URL. You see the verdict, the payment, and the record the seller registers on Concordium for it; your browser then hashes the verdict and compares it with that record. A check that cannot be completed is not charged. Filled in already with another team's seller on mainnet: just press <b>Buy this check</b>, or paste your own. <span id="pcLeft"></span></p>
       <p class="btnrow pcrow"><input type="url" id="pcUrl" placeholder="https://seller.example/paid-route" value="https://x402-doctor.fizzl.eu/api/v1/preflight" aria-label="Seller URL"> <select id="pcNet" aria-label="Network"><option value="testnet">testnet</option><option value="mainnet" selected>mainnet</option></select> <button class="primary" id="pcGo">Buy this check</button></p>
       <p class="small">Try: <a href="#" class="pcEx" data-url="https://x402-doctor.fizzl.eu/api/v1/preflight" data-net="mainnet">x402 Doctor's /preflight (mainnet)</a> · <a href="#" class="pcEx" data-url="https://veriflow-yrhp.onrender.com/signal/BTC" data-net="testnet">this site's own seller (testnet)</a></p>
       <div id="pcOut"></div>
-    </div>
+  </div>
+
+  <div class="card try" id="demo" hidden>
+    <h2><span class="step">Try 2</span>Watch an agent buy one call</h2>
+    <p class="muted lead">Our buyer agent <b>#1478</b> runs on this server. It checks this seller, agent <b>#1313</b>, on Concordium before signing anything, pays 1 testnet CCD over x402, and the seller checks it back. You pay nothing. Then your browser checks the call it bought against the chain. <span id="demoLeft"></span></p>
+    <p class="btnrow"><button class="primary" data-asset="BTC">Buy a BTC call</button> <button data-asset="ETH">Buy an ETH call</button></p>
+    <div id="demoOut"></div>
+    <details class="small muted"><summary>Who else has used this? (outside accounts, with transactions)</summary><p>This button is our own buyer. Bought by accounts outside the team, from their own wallets: a tester from the hackathon Discord (account 19760), <a href="https://ccdexplorer.io/testnet/transaction/521260c308b99168ca089038aad7d19da3e7de2785c7a218acc05f06bff5d8ed" target="_blank" rel="noopener">payment</a>, settled by our own facilitator, which paid the fee from our account 19719; and a friend of the developer new to Concordium (19836), <a href="https://ccdexplorer.io/testnet/transaction/1f904fb3fbeac7c77891d535c77aec585059447d438a3bd6a9953b8b5b3b4af1" target="_blank" rel="noopener">first payment</a> and, on 27 Nov, <a href="https://ccdexplorer.io/testnet/transaction/b064e4565fce7f5d55d4f75baf4971567a564662e6cea306a2d8731488dd6241" target="_blank" rel="noopener">another</a> whose buyer check the seller <a href="https://ccdexplorer.io/testnet/transaction/e630b2945f514ba6960ba759760e4f4cee43fcdf55814127c36bfc0d36c73d39" target="_blank" rel="noopener">recorded on-chain</a>; on 30 Nov he also bought through the escrow from his browser wallet at <a href="/buy">/buy</a> (<a href="https://ccdexplorer.io/testnet/transaction/d839a0e19041fbecfc37fe2aa7f65eb319105764c8f761a7561ea72ac666cd43" target="_blank" rel="noopener">pay</a>, <a href="https://ccdexplorer.io/testnet/transaction/d5f37ed59d7e8b0ee64f9e11a6c33f0cb56c21750e3c136bec2bbbeeb92a463a" target="_blank" rel="noopener">release</a>, both signed by him). And on 29 Nov another hackathon team, x402 Doctor, bought one call with our published guard in front of its own client (<a href="https://ccdexplorer.io/testnet/transaction/b5900b5944f31e505d4f7a4f3ddaac7b0a7f4761e4f0b3aedef2c52774b2982f" target="_blank" rel="noopener">payment</a>) and posted its seller check of this site as <a href="https://github.com/jiahaoc040-ai/veriflow/issues/21" target="_blank" rel="noopener">issue #21</a>. Three outside buyers is not demand, and we do not claim it.</p></details>
+  </div>
+
+  <div class="card try" id="escrowDemo" hidden>
+    <h2><span class="step">Try 3</span>Buy a BTC call through the escrow contract</h2>
+    <p class="muted lead">The same buyer buys a BTC call, but the money goes through our escrow contract <a id="escrowLink" class="mono" target="_blank" rel="noopener"></a> instead of a direct transfer, so the chain, not our server, decides whether it reaches agent <b>#1313</b>. The seller quotes a memo bound to this buyer (whose zero-knowledge proof is re-checked first); the signal is handed over only after the contract has paid, read back from the contract. The contract calls the CIS-8004 Agent Registry itself: when the CCD comes in (held only for an Active agent with an <span class="mono">agentWallet</span>, which it records), and again at release (paid only to that recorded wallet, only if the registry still names it). First it is asked about three agents it must refuse; those are read-only calls, nothing is sent. You pay and sign nothing. <span id="escrowLeft"></span></p>
+    <p class="btnrow"><button class="primary" id="escrowGo">Buy BTC through the escrow</button></p>
+    <p class="small"><a href="/buy"><b>Or buy with your own wallet →</b></a> <span class="muted">Your Concordium Browser Wallet signs the pay and the release itself; the call is handed over once the contract has paid #1313.</span></p>
+    <div id="escrowOut"></div>
+    <details class="small muted"><summary>Who else has used this? (outside accounts, with transactions)</summary><p>This button is our own buyer paying our own seller. Done by someone else: a friend of the developer, on his own account (19836), <a href="https://ccdexplorer.io/testnet/transaction/33bc24f4685ff27aa8f8158f94efd5eca88732fc9e04c8a45f74a27158e7587a" target="_blank" rel="noopener">paid #1313 into the escrow</a> and never released it; after the window #1313's own wallet <a href="https://ccdexplorer.io/testnet/transaction/e07f525d0887f910764de8798953eb1e3c1e292ad2088f9db6e373602e3d4e34" target="_blank" rel="noopener">claimed it</a>, the contract reading the registry again. And when a test agent's wallet was swapped after payment, the release was <a href="https://ccdexplorer.io/testnet/transaction/ce9420ab9bb1beea81691ba39bfd1864337da596b2845f1bc8a3692fb03d0af3" target="_blank" rel="noopener">refused on-chain (−22)</a> and the buyer <a href="https://ccdexplorer.io/testnet/transaction/4ec9064e34cf03f62db480fd4075641375535181f4c919a458c79df68b8d8088" target="_blank" rel="noopener">refunded</a>.</p></details>
+  </div>
+
+  <div class="card try" id="guardCard">
+    <h2><span class="step">Try 4</span>Free check: watch a seller pass or get refused</h2>
+    <p class="small"><b>This check is also sold as an x402 resource:</b> <span class="mono">GET /check?url=&lt;seller URL&gt;</span> (add <span class="mono">&amp;network=mainnet</span>), 1 testnet CCD, after the same zero-knowledge buyer proof as the signal. An agent that pays for it gets the verdict below as JSON; a check that cannot be completed is not charged.</p>
+    <p class="muted lead">The same checks our buyer runs, as a guard any x402 agent can wrap around its own client (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">npm install concordium-x402-guard</a>). This server calls the seller, reads whom it wants to be paid, and checks that seller on Concordium. Nothing is paid. Results are cached for a minute. <b>One runs on Concordium mainnet</b>: x402 Doctor (#5120), checked live against the mainnet Agent Registry and its CIS-8 key binding by the published <code>concordium-x402-guard</code> package.</p>
+    <p id="guardButtons" class="btnrow"></p>
+    <div id="guardOut"></div>
   </div>
 
   <h3 class="section-title">The seller's record</h3>
@@ -325,9 +329,24 @@
     return () => clearInterval(id);
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // "You got: BTC RISK_OFF (as of …)" from the call's canonical text
+  const gotLine = (canonical) => { try { const c = JSON.parse(canonical); return `<br>You got: <b>${esc(c.asset)} ${esc(c.signal)}</b> (as of ${esc(c.as_of)}).`; } catch { return ""; } };
+  // What a seller asks for, in plain units where the asset is known
+  const fmtAsk = (a) => {
+    if (!a) return "";
+    const n = Number(a.amount), net = String(a.network || ""), asset = String(a.asset || "");
+    if (/^0x833589fcd6edb6e08f4c7c32d4f71b54bda02913$/i.test(asset)) return `${n / 1e6} USDC on Base`;
+    if (/^0x036cbd53842c5426634e7929541ec2318f3dcf7e$/i.test(asset)) return `${n / 1e6} USDC on Base Sepolia`;
+    if (net.startsWith("ccd:") && (!asset || asset === "CCD")) return `${n / 1e6} CCD`;
+    return `${esc(String(a.amount))} of ${esc(asset.slice(0, 12))}… on ${esc(net)}`;
+  };
+  const syncLeft = (n) => { $("demoLeft").textContent = `(${n} demo purchases left today, UTC.)`; $("pcLeft").textContent = `(Shares the demo's daily budget: ${n} left today, UTC.)`; };
+  // A button that runs a ~30 s flow says so while it runs
+  const busy = (b, on, text = "Running… (about 30 s)") => { if (!b) return; if (on) { b.dataset.label = b.textContent; b.textContent = text; } else if (b.dataset.label) b.textContent = b.dataset.label; b.disabled = on; };
   document.querySelectorAll("#demo button").forEach((b) => b.onclick = async () => {
     const asset = b.dataset.asset;
     document.querySelectorAll("#demo button").forEach((x) => (x.disabled = true));
+    busy(b, true);
     const out = $("demoOut");
     const stopTicker = ticker(out, [
       [0, `Agent #1478 asks for the ${asset} call and gets HTTP 402: who to pay, how much`],
@@ -361,13 +380,14 @@
       const browserChecks = await check(j.commitment, onchain, j.canonical);
       const allOk = browserChecks.every((c) => c.ok);
       const head = allOk
-        ? `<p class="summary ok">✅ Verified: the seller passed every check before we signed, we paid 1 testnet CCD (${txa(j.payment_tx, "payment")}), and the call we got is exactly what was committed on Concordium before its outcome.</p>`
+        ? `<p class="summary ok">✅ Verified: the seller passed every check before we signed, we paid 1 testnet CCD (${txa(j.payment_tx, "payment")}), and the call we got is exactly what was committed on Concordium before its outcome.${gotLine(j.canonical)}</p>`
         : `<p class="summary bad">❌ The call does not match its on-chain commitment.</p>`;
       out.innerHTML = replayNote(j) + head + `<details><summary class="small muted">Every step (${lines.length - 1 + browserChecks.length})</summary><ul class="checks">${lines.slice(0, -1).join("")}</ul><p class="mono small">Committed in <a href="${esc(j.commit_tx_url)}" target="_blank" rel="noopener">${esc(j.anchor_tx)}</a></p>` + render(browserChecks) + `</details>`;
-      if (j.left_today !== null && j.left_today !== undefined) $("demoLeft").textContent = `(${j.left_today} demo purchases left today, UTC.)`;
+      if (j.left_today !== null && j.left_today !== undefined) syncLeft(j.left_today);
     } catch (e) {
       out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;
     } finally {
+      busy(b, false);
       document.querySelectorAll("#demo button").forEach((x) => (x.disabled = false));
     }
   });
@@ -388,7 +408,7 @@
   const acct = (a) => (a ? `${String(a).slice(0, 8)}…` : "?");
   const txa = (url, label) => (url ? `<a class="mono" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>` : esc(label));
   $("escrowGo").onclick = async () => {
-    $("escrowGo").disabled = true;
+    busy($("escrowGo"), true);
     const out = $("escrowOut");
     const stopTicker = ticker(out, [
       [0, "Asking the escrow contract about three agents it must refuse (read-only, nothing sent)"],
@@ -401,9 +421,12 @@
       const j = await readJson(r);
       if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       const lines = [];
-      const show = () => (out.innerHTML = replayNote(j) + `<ul class="checks">${lines.join("")}</ul>`);
+      let banner = "";
+      const show = () => (out.innerHTML = replayNote(j) + banner + `<ul class="checks">${lines.join("")}</ul>`);
       for (const f of j.refusals || []) {
-        lines.push(step(f.refused, `Refused ${f.why} (#${f.agent})`, f.refused ? `${f.code} ${f.error} · read-only, nothing sent` : "the contract would have accepted it"));
+        lines.push(f.refused
+          ? `<li class="ok">🛑 Correctly refused ${esc(f.why)} (#${esc(f.agent)}) <span class="muted mono">${esc(f.code)} ${esc(f.error)} · read-only, nothing sent</span></li>`
+          : step(false, `Not refused: ${f.why} (#${f.agent})`, "the contract would have accepted it"));
         show(); await sleep(300);
       }
       if (!j.ok && j.step === "quote") { lines.push(step(false, "The seller gave no quote", `${j.quote.error}: ${j.quote.message}`)); show(); return; }
@@ -419,6 +442,7 @@
         const sp = j.signal_purchase, sig = sp.signal || {};
         if (j.delivered) {
           const anchor = sp.anchor_tx ? ` · ${txa(`https://ccdexplorer.io/testnet/transaction/${sp.anchor_tx}`, "committed on-chain before sale")}` : "";
+          banner = `<p class="summary ok">✅ The escrow paid #1313's registered wallet, after refusing ${(j.refusals || []).filter((f) => f.refused).length} invalid agents, and you got the call: <b>${esc(sig.asset || "BTC")} ${esc(sig.regime || sig.signal || "")}</b>${sig.as_of ? ` (as of ${esc(sig.as_of)})` : ""}.</p>`;
           lines.push(`<li class="ok">✅ 4 · Delivered: <b>${esc(sig.asset || "BTC")} ${esc(sig.regime || sig.signal || "")}</b> <span class="muted">— handed over only after the seller read escrow ${esc(j.escrow_id)} back: Released, to the wallet the registry named</span>${anchor}</li>`);
         } else lines.push(step(false, "The signal was not collected yet", `${sp.error || sp.status}: ${sp.message || sp.detail || ""}`));
         show();
@@ -427,7 +451,7 @@
     } catch (e) {
       out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;
     } finally {
-      $("escrowGo").disabled = false;
+      busy($("escrowGo"), false);
     }
   };
   escrowStatus();
@@ -466,6 +490,15 @@
     return `Would not pay. Failed check: “${esc(f.name)}” is not true for this seller <span class="muted mono">${esc(String(f.detail || "").slice(0, 200))}</span>`;
   }
   guardPresets();
+  $("heroRefuse").addEventListener("click", async () => {
+    for (let i = 0; i < 40; i++) {
+      const b = document.querySelector('#guardButtons button[data-id="vet402-s3"]');
+      if (b) { $("guardCard").scrollIntoView({ behavior: "smooth", block: "start" }); b.click(); return; }
+      await sleep(250);
+    }
+  });
+  // The demo cards appear once their status loads; a link with #paidCheck etc. may have arrived before, so scroll again
+  setTimeout(() => { const t = location.hash && document.getElementById(location.hash.slice(1)); if (t && !t.hidden) t.scrollIntoView({ block: "start" }); }, 1500);
 
   // The record's latest published score (the scoring workflow runs about every 6 hours), read through this server
   (async () => {
@@ -485,7 +518,7 @@
     const network = $("pcNet").value;
     const out = $("pcOut");
     if (!/^https:\/\//.test(url)) { out.innerHTML = '<p class="bad">Paste an https URL.</p>'; return; }
-    $("pcGo").disabled = true;
+    busy($("pcGo"), true);
     out.scrollIntoView({ behavior: "smooth", block: "start" });
     const stopTicker = ticker(out, [
       [0, "Agent #1478 asks this site for GET /check and gets HTTP 402"],
@@ -503,12 +536,14 @@
         return;
       }
       const v = j.verdict;
-      const asks = v.asks ? `<p class="small muted">Your seller asks for ${esc(String(v.asks.amount ?? "?"))} ${esc(String(v.asks.asset ?? ""))} on ${esc(String(v.asks.network ?? ""))} to <span class="mono">${esc(String(v.asks.payTo ?? "").slice(0, 16))}…</span></p>` : "";
-      const main = ours +
+      const asks = v.asks ? `<p class="small muted">This seller asks for ${fmtAsk(v.asks)} to <span class="mono">${esc(String(v.asks.payTo ?? "").slice(0, 16))}…</span></p>` : "";
+      const who = v.agent ? `agent #${esc(v.agent)}` : "this seller";
+      const banner = v.would_pay
+        ? `<p class="summary ok">✅ Safe to pay: ${who} is the registered agent on Concordium ${esc(v.network || "")}, and its payTo is bound to it on-chain. We paid 1 testnet CCD for this check (${txa(j.payment_tx, "payment")}).</p>`
+        : `<p class="summary bad">🛑 Do not pay: ${failedLine(v.checks, v.summary)}. We paid 1 testnet CCD for this check (${txa(j.payment_tx, "payment")}).</p>`;
+      const main = banner +
         `<p class="small muted">${v.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${v.agent ? `agent #${esc(v.agent)} · ` : ""}${esc(url)}</p>` + asks +
-        `<ul class="checks">${v.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, c.name, c.detail)).join("")}</ul>` +
-        `<p class="verdict ${v.would_pay ? "ok" : "bad"}">${v.would_pay ? "Would pay: every check passes." : failedLine(v.checks, v.summary)}</p>` +
-        `<ul class="checks"><li class="ok">✅ Paid 1 testnet CCD for this check: ${txa(j.payment_tx, "payment transaction")}</li></ul>`;
+        `<details><summary class="small muted">The ${v.checks.length} checks</summary><ul class="checks">${v.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, infoOnly(c) ? `${c.name}: no delivery record yet, which does not affect the verdict` : c.name, c.detail)).join("")}</ul></details>` + ours;
       if (!j.delivery_record) {
         out.innerHTML = main + `<p class="small muted">No delivery record linked yet; look it up later at <a class="mono" href="/delivery/${esc(String(j.payment_tx).slice(-64))}">/delivery/…</a></p>`;
       } else {
@@ -535,11 +570,11 @@
           draw(lines);
         } catch (e) { lines.push(`<li class="muted">Could not re-check the record in the browser: ${esc(e.message)}</li>`); draw(lines); }
       }
-      if (j.left_today !== null && j.left_today !== undefined) $("pcLeft").textContent = `(${j.left_today} demo purchases left today, UTC.)`;
+      if (j.left_today !== null && j.left_today !== undefined) syncLeft(j.left_today);
     } catch (e) {
       out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;
     } finally {
-      $("pcGo").disabled = false;
+      busy($("pcGo"), false);
     }
   };
 

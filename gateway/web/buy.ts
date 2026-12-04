@@ -211,6 +211,8 @@ async function accounts(w: Wallet): Promise<string[]> {
   sel.innerHTML = list.map((a) => `<option value="${esc(a)}">${esc(a.slice(0, 8))}…${esc(a.slice(-6))}</option>`).join("");
   if (list.includes(keep)) sel.value = keep;
   sel.disabled = list.length === 0;
+  // The buy buttons work once the wallet has shared an account
+  document.querySelectorAll<HTMLButtonElement>("button[data-asset], #buyCheck").forEach((b) => (b.disabled = list.length === 0));
   return list;
 }
 $("choose").addEventListener("click", async () => {
