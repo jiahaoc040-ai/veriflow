@@ -103,7 +103,7 @@
 
   <section class="hero">
     <h1>Stop AI agents from paying impostors.</h1>
-    <p class="sub">Any x402 seller can copy another agent's name, card and badge and put its own wallet in <code>payTo</code>. VeriFlow checks every payment against Concordium before the buyer signs: the seller must be an Active agent in the on-chain Agent Registry, owned by an identity-verified person, and the money must go to that agent's own registered wallet. On mainnet today, <b>1 in 4 Active agents (1,269 of 5,393) could not be paid under this rule</b>, mostly because they never bound a wallet on-chain (1,114): a readiness gap, not a count of impostors (<a href="https://github.com/jiahaoc040-ai/veriflow/blob/main/JUDGES.md#the-same-checks-across-mainnet" target="_blank" rel="noopener">census</a>).</p>
+    <p class="sub">Any x402 seller can copy another agent's name, card and badge and put its own wallet in <code>payTo</code>. VeriFlow checks every payment against Concordium before the buyer signs: the seller must be an Active agent in the on-chain Agent Registry, owned by an identity-verified person, and the money must go to that agent's own registered wallet. In our read of mainnet on 30 Nov, <b>nearly 1 in 4 Active agents (1,279 of 5,589) could not be paid under this rule</b>, mostly because they never bound a wallet on-chain (1,125): a readiness gap, not a count of impostors (<a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet" target="_blank" rel="noopener">census</a>).</p>
     <p class="sub small-sub"><b>Why Concordium:</b> every agent owner is a verified identity; a buyer can prove "18+, allowed country" in zero knowledge; and a smart contract can read the Agent Registry inside the payment itself. VeriFlow uses all three. The BTC/ETH call sold here is only a sample product: the checks are the product, shipped as two npm packages (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">buyer guard</a>, <a href="https://www.npmjs.com/package/concordium-x402-seller" target="_blank" rel="noopener">seller checks</a>) and an escrow contract.</p>
     <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈30 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install: our demo buyer pays testnet CCD.</span></p>
     <div class="pillars">
@@ -117,6 +117,8 @@
     <a class="badge" href="/verify">Buyer verification (Verify &amp; Access V1)</a>
     <a class="badge" id="badge" href="https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9UWYKh54TD2MUJDfqC" target="_blank" rel="noopener">Verified by Concordium · agent #1313</a>
     <a class="badge" href="https://ccdexplorer.io/testnet/contract/13115/0" target="_blank" rel="noopener">Contract &lt;13115,0&gt; on CCDExplorer</a>
+    <a class="badge" href="https://github.com/jiahaoc040-ai/veriflow/actions/runs/46029932263" target="_blank" rel="noopener">CI rebuilds its source to the deployed module 08e3b49e…</a>
+    <a class="badge" href="https://ccdexplorer.io/testnet/contract/13171/0" target="_blank" rel="noopener">Escrow &lt;13171,0&gt;: Verified build</a>
   </div>
 
   <div class="card try" id="demo" hidden>
@@ -157,7 +159,7 @@
     <div class="card metric"><div class="n" id="scored">–</div><div class="l" id="scoredLabel">first reveal</div></div>
     <div class="card metric"><div class="n" id="dups">–</div><div class="l" id="dupsLabel">asset-days with more than one commit on contract v2</div></div>
   </div>
-  <p class="small"><b>First score, 2026-11-30</b> (<a href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/history/2026-11-30T002108.633Z.json" target="_blank" rel="noopener">report</a>, <a href="https://github.com/jiahaoc040-ai/veriflow/actions/runs/46328351523" target="_blank" rel="noopener">run</a>): integrity 16/16 commits and 2/2 reveals, no failures. One scored day (the 2026-11-21 calls, held 7 days): both <code>RISK_OFF</code>, so 0 against −3.0019% for always holding. One day cannot be told apart from a constant; seven more days are pending. <a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2" target="_blank" rel="noopener">Latest report</a>.</p>
+  <p class="small" id="scoreLine"><b>The record so far</b> (<a href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/latest.json" target="_blank" rel="noopener">latest report</a>, <a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2/history" target="_blank" rel="noopener">every run</a>): <span id="scoreText">as of 2026-12-04 08:10 UTC, integrity 24/24 commits and 10/10 reveals, no failures; 5 scored days, all 10 calls <code>RISK_OFF</code> (the labels have never switched), so 0 against −3.4983% for always holding.</span> Calls that never change cannot be told apart from a constant; the report says so itself.</p>
 
   <div class="card">
     <h2>On-chain commitments</h2>
@@ -465,6 +467,17 @@
   }
   guardPresets();
 
+  // The record's latest published score (the scoring workflow runs about every 6 hours), read through this server
+  (async () => {
+    try {
+      const r = await get("/score/latest");
+      const p = r.performance || {}, g = r.integrity || {};
+      const pct = (x) => (x * 100).toFixed(4).replace(/\.?0+$/, "").replace("-", "−") + "%";
+      const sw = Object.values(p.label_switches || {}).reduce((a, b) => a + b, 0);
+      $("scoreText").innerHTML = `as of ${esc(String(r.run_at).replace("T", " ").slice(0, 16))} UTC, integrity ${g.commit.numerator}/${g.commit.denominator} commits and ${g.reveal.numerator}/${g.reveal.denominator} reveals, ${g.failures && g.failures.length ? g.failures.length + " failures" : "no failures"}; ${p.scored_days} scored days, ${p.risk_off_calls} of ${p.scored_days * 2} calls <code>RISK_OFF</code>${sw ? `, ${sw} label switches` : " (the labels have never switched)"}, so ${pct(p.mean_7d_return_signal)} against ${pct(p.mean_7d_return_always_on)} for always holding.`;
+    } catch (e) { /* the text above stays */ }
+  })();
+
   // "Check any seller, paid": POST /demo/check → our buyer pays GET /check?url=…; then the browser matches the verdict to the on-chain record
   document.querySelectorAll(".pcEx").forEach((a) => (a.onclick = (e) => { e.preventDefault(); $("pcUrl").value = a.dataset.url; $("pcNet").value = a.dataset.net; }));
   $("pcGo").onclick = async () => {
@@ -473,6 +486,7 @@
     const out = $("pcOut");
     if (!/^https:\/\//.test(url)) { out.innerHTML = '<p class="bad">Paste an https URL.</p>'; return; }
     $("pcGo").disabled = true;
+    out.scrollIntoView({ behavior: "smooth", block: "start" });
     const stopTicker = ticker(out, [
       [0, "Agent #1478 asks this site for GET /check and gets HTTP 402"],
       [3, "Checking this site on Concordium before signing: Agent Registry, badge, Agent Card hash, payTo"],
@@ -490,27 +504,37 @@
       }
       const v = j.verdict;
       const asks = v.asks ? `<p class="small muted">Your seller asks for ${esc(String(v.asks.amount ?? "?"))} ${esc(String(v.asks.asset ?? ""))} on ${esc(String(v.asks.network ?? ""))} to <span class="mono">${esc(String(v.asks.payTo ?? "").slice(0, 16))}…</span></p>` : "";
-      let rec = `<p class="small muted">No delivery record linked yet; look it up later at <a class="mono" href="/delivery/${esc(String(j.payment_tx).slice(-64))}">/delivery/…</a></p>`;
-      if (j.delivery_record) {
-        let match = "";
-        try {
-          const d = await get(j.delivery_record.lookup);
-          const h = d.body !== undefined ? await sha256(d.body) : null;
-          let onchain = null;
-          for (let i = 0; i < 10 && !(onchain && onchain.data_text); i++) { if (i) await sleep(2000); onchain = await get(`/onchain/${j.delivery_record.tx}`).catch(() => null); }
-          const chainText = onchain && onchain.data_text ? String(onchain.data_text) : "";
-          const ok = h && h === d.sha256 && chainText.includes(h) && chainText.includes(String(j.payment_tx).slice(-64));
-          match = ok
-            ? `<li class="ok">✅ Your browser hashed the verdict (SHA-256 <span class="mono">${esc(h.slice(0, 16))}…</span>) and found that hash, with this payment, in the record on Concordium.</li>`
-            : `<li class="bad">❌ The verdict's hash and the on-chain record do not match${h ? "" : " (no body to hash)"}.</li>`;
-        } catch (e) { match = `<li class="muted">Could not re-check the record in the browser: ${esc(e.message)}</li>`; }
-        rec = `<ul class="checks"><li class="ok">✅ The seller recorded this delivery on Concordium: ${txa(j.delivery_record.url, "delivery record")} <span class="muted mono">${esc(String(j.delivery_record.data).slice(0, 60))}…</span></li>${match}</ul>`;
-      }
-      out.innerHTML = ours +
+      const main = ours +
         `<p class="small muted">${v.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${v.agent ? `agent #${esc(v.agent)} · ` : ""}${esc(url)}</p>` + asks +
         `<ul class="checks">${v.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, c.name, c.detail)).join("")}</ul>` +
         `<p class="verdict ${v.would_pay ? "ok" : "bad"}">${v.would_pay ? "Would pay: every check passes." : failedLine(v.checks, v.summary)}</p>` +
-        `<ul class="checks"><li class="ok">✅ Paid 1 testnet CCD for this check: ${txa(j.payment_tx, "payment transaction")}</li></ul>` + rec;
+        `<ul class="checks"><li class="ok">✅ Paid 1 testnet CCD for this check: ${txa(j.payment_tx, "payment transaction")}</li></ul>`;
+      if (!j.delivery_record) {
+        out.innerHTML = main + `<p class="small muted">No delivery record linked yet; look it up later at <a class="mono" href="/delivery/${esc(String(j.payment_tx).slice(-64))}">/delivery/…</a></p>`;
+      } else {
+        // Show the result at once, then the two checks as they finish: the hash of the body, then the record read back from the chain
+        const recLine = `<li class="ok">✅ The seller recorded this delivery on Concordium: ${txa(j.delivery_record.url, "delivery record")} <span class="muted mono">${esc(String(j.delivery_record.data).slice(0, 60))}…</span></li>`;
+        const draw = (lines) => (out.innerHTML = main + `<ul class="checks">${recLine}${lines.join("")}</ul>`);
+        const lines = [`<li class="muted">… Your browser is hashing the verdict</li>`];
+        draw(lines);
+        try {
+          const d = await get(j.delivery_record.lookup);
+          const h = d.body !== undefined ? await sha256(d.body) : null;
+          lines[0] = h && h === d.sha256
+            ? `<li class="ok">✅ Your browser hashed the exact verdict: SHA-256 <span class="mono">${esc(h.slice(0, 16))}…</span>, the hash the record names</li>`
+            : `<li class="bad">❌ The verdict's hash does not match the record${h ? "" : " (no body to hash)"}</li>`;
+          lines.push(`<li class="muted">… Reading the record back from Concordium</li>`); draw(lines);
+          let onchain = null;
+          for (let i = 0; i < 10 && !(onchain && onchain.data_text); i++) { if (i) await sleep(2000); onchain = await get(`/onchain/${j.delivery_record.tx}`).catch(() => null); }
+          const chainText = onchain && onchain.data_text ? String(onchain.data_text) : "";
+          lines[1] = !chainText
+            ? `<li class="muted">The record is not finalized yet; open it on CCDExplorer in a minute</li>`
+            : chainText.includes(h) && chainText.includes(String(j.payment_tx).slice(-64))
+              ? `<li class="ok">✅ On Concordium, the record names this payment and that hash</li>`
+              : `<li class="bad">❌ The on-chain record names a different payment or hash</li>`;
+          draw(lines);
+        } catch (e) { lines.push(`<li class="muted">Could not re-check the record in the browser: ${esc(e.message)}</li>`); draw(lines); }
+      }
       if (j.left_today !== null && j.left_today !== undefined) $("pcLeft").textContent = `(${j.left_today} demo purchases left today, UTC.)`;
     } catch (e) {
       out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;

@@ -565,6 +565,23 @@ const OPENAPI = openApi({ publicUrl: PUBLIC_URL, network: NETWORK, priceMicroCcd
 app.get("/openapi.json", limitRead, (_req, res) => res.json(OPENAPI));
 app.get("/track-record", (_req, res) => forward("/track-record", res, false));
 app.get("/commitments", (_req, res) => forward("/commitments", res, false));
+// The latest published score report (score-reports branch, written by the public scoring workflow), cached for 15 minutes
+const SCORE_URL = env("SCORE_LATEST_URL", "https://raw.githubusercontent.com/jiahaoc040-ai/veriflow/score-reports/score-v2/latest.json");
+let scoreCache: { at: number; body: unknown } | null = null;
+app.get("/score/latest", limitRead, async (_req, res) => {
+  try {
+    if (!scoreCache || Date.now() - scoreCache.at > 15 * 60_000) {
+      const r = await fetch(SCORE_URL, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = (await r.json()) as { run_at?: string; integrity?: unknown; performance?: unknown };
+      scoreCache = { at: Date.now(), body: { run_at: j.run_at, integrity: j.integrity, performance: j.performance, source: SCORE_URL } };
+    }
+    res.json(scoreCache.body);
+  } catch (e) {
+    if (scoreCache) return res.json(scoreCache.body);
+    res.status(502).json({ error: "score_unavailable", message: e instanceof Error ? e.message : String(e) });
+  }
+});
 app.get("/commitments/:c", (req, res) => forward(`/commitments/${encodeURIComponent(req.params.c)}`, res, false));
 
 // Public: read an anchored commitment back from Concordium (for the dashboard's one-click verify)

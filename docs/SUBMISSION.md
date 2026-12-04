@@ -28,7 +28,7 @@ VeriFlow checks both sides against Concordium, and sells the check itself:
 
 **What is original here:** selling the pre-payment check as an x402 resource with an on-chain record of each verdict; a payout contract that reads the Agent Registry inside the payment rather than trusting a server; a per-payment zero-knowledge re-check of the buyer, recorded on-chain; and a commit-reveal contract that makes a seller's past output unchangeable. The repository's first commit is from 17 Nov 2026, during the hackathon; the history is public.
 
-**What is not done:** everything we run is on testnet; on mainnet we only read (the checks above run against mainnet agents). The reference call has one scored day and no edge, and is there as a worked example. Contract v2 shows "Unverifiable" on CCDExplorer (built before we used the verifiable-build image; CI rebuilds it and checks the module hash); the escrow is Verified.
+**What is not done:** everything we run is on testnet; on mainnet we only read (the checks above run against mainnet agents). The reference call has 5 scored days (as of 4 Dec), every one `RISK_OFF`, and no edge; and is there as a worked example. Contract v2 shows "Unverifiable" on CCDExplorer (built before we used the verifiable-build image; CI rebuilds it and checks the module hash); the escrow is Verified.
 
 **Team:** Chia-Hao Chen (solo).
 
