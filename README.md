@@ -229,7 +229,7 @@ Anyone can check it without trusting us: read the agent with CIS-8004 `agentOf` 
 
 The `Dockerfile` runs the Python API, the facilitator and the gateway together; the public port serves the dashboard (`/`), buyer verification (`/verify`), the paid `/signal/{asset}` and the Agent Card (`/.well-known/agent-card.json`). CI builds the image and smoke-tests it against Postgres on every change.
 
-Target: **Render free web service + Neon Postgres**, both free without a card. `render.yaml` is a one-click Blueprint. Render's free plan has 512 MB, so the facilitator runs inside the gateway process; CI runs the container capped at 512 MB. The `keepalive` workflow requests `/health` every 10 minutes so the free instance rarely sleeps; GitHub can delay scheduled runs, so a judge may still occasionally wait for a cold start (about a minute). (Hugging Face Docker Spaces now need a paid plan; the wrapper in `deploy/huggingface/` still works there.)
+Target: **Render free web service + Neon Postgres**, both free without a card. `render.yaml` is a one-click Blueprint. Render's free plan has 512 MB, so the facilitator runs inside the gateway process; CI runs the container capped at 512 MB. The `keepalive` workflow requests `/health` every 9 minutes from a job that stays up about 5.5 hours, restarted every 2 hours, because GitHub runs short schedules late or skips them; Render can still restart a free instance, so a judge may occasionally wait for a cold start (about a minute). (Hugging Face Docker Spaces now need a paid plan; the wrapper in `deploy/huggingface/` still works there.)
 
 | Secret / variable | Value |
 |---|---|
