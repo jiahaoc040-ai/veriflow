@@ -472,8 +472,8 @@ const anchorer = createAnchorer(env("ANCHOR_KEY_FILE", env("FACILITATOR_KEY_FILE
 const anchorOnce = singleFlight<string>();
 
 /** The signal for a paid request (x402 or escrow): fetched from the API, committed on-chain first if it is not yet */
-async function serveSignal(asset: string): Promise<{ status: number; body: any }> {
-    const r = await fetch(`${API_URL}/signal/${encodeURIComponent(asset)}`, {
+async function serveSignal(asset: string, asOf?: string): Promise<{ status: number; body: any }> {
+    const r = await fetch(`${API_URL}/signal/${encodeURIComponent(asset)}${asOf && /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? `?as_of=${asOf}` : ""}`, {
       headers: { "X-VeriFlow-Gateway": GATEWAY_SECRET },
     });
     const body = await r.json();
@@ -538,7 +538,8 @@ app.get("/signal/:asset", async (req, res) => {
 // check_seller; here it is the product, paid like the signal. A refused or failed check answers 4xx/5xx, so x402 does not settle
 /** The paid check's exact response body (its SHA-256 goes into the delivery record) */
 async function checkResponseText(url: string, network: "testnet" | "mainnet", client: string, lookup: string): Promise<string> {
-  const verdict = (await hostedSellerCheck(url, { method: "GET" }, network, undefined, client)) as Record<string, unknown>;
+  // Only the paid route calls this: the free tier's limits do not apply to a check someone is paying for
+  const verdict = (await hostedSellerCheck(url, { method: "GET" }, network, undefined, client, true)) as Record<string, unknown>;
   return JSON.stringify({
     ...verdict,
     checked_by: { agent: AGENT_TOKEN_ID, registry: `<${AGENT_REGISTRY.index},${AGENT_REGISTRY.subindex}>`, package: "concordium-x402-guard", reads: network === "mainnet" ? "a Concordium mainnet node" : "a Concordium testnet node" },
@@ -655,7 +656,7 @@ app.get("/delivery/:ref", limitRead, async (req, res) => {
   if (!/^([0-9a-f]{64}|escrow-\d{1,10}-\d{1,19})$/.test(ref)) return res.status(400).json({ error: "bad_ref", message: "/delivery/<payment transaction hash> or /delivery/escrow-<contract>-<escrow id>" });
   const e = await deliveries.get(ref);
   if (!e) return res.status(404).json({ error: "not_recorded", message: "No delivery record for this payment on this server (not yet sent, or the payment came before delivery records began on 2026-11-30 05:44 UTC, or it was skipped; records are stored, so a sent one is always listed here)." });
-  res.status(e.state === "sent" ? 200 : e.state === "sending" ? 202 : 404).json({
+  res.status(e.state === "sent" || e.body !== undefined ? 200 : e.state === "sending" ? 202 : 404).json({
     ref: e.ref, resource: e.resource, sha256: e.sha256, data: e.data, state: e.state, ...(e.why ? { why: e.why } : {}),
     record_tx: e.tx, record_url: e.tx ? `${NET.explorer}/transaction/${e.tx}` : null, recorded_at: e.at,
     ...(e.body !== undefined ? { body: e.body, body_sha256: sha256Hex(e.body) } : {}),
@@ -786,6 +787,7 @@ const sale = ESCROW_ON
         secret: process.env.ESCROW_SALE_SECRET ? Buffer.from(process.env.ESCROW_SALE_SECRET) : createHmac("sha256", GATEWAY_SECRET).update("veriflow escrow-sale claim tokens v1").digest(),
         readEscrow: async (id) => (await reader()).read(id),
         serveSignal,
+        assets: ["BTC", "ETH"],
         isAccount: (a) => { try { return /^[1-9A-HJ-NP-Za-km-z]{50}$/.test(a) && !!AccountAddress.fromBase58(a); } catch { return false; } },
         checkBuyer: REQUIRE_ELIGIBILITY
           ? async (account) => {
@@ -798,11 +800,11 @@ const sale = ESCROW_ON
         serveCheck: async (url, network, id) => {
           const ref = `escrow-${ESCROW_CONTRACT}-${id}`;
           const prev = await deliveries.get(ref);
-          if (prev?.body) return { status: 200, body: { ...JSON.parse(prev.body), delivery_record_tx: prev.tx } };
+          if (prev?.body) return { status: 200, body: { ...JSON.parse(prev.body), delivery_record_tx: prev.tx, delivery_ref: ref } };
           try {
             const text = await checkResponseText(url, network, `escrow-${id}`, `${PUBLIC_URL}/delivery/${ref}`);
             const e = await deliveries.record(ref, "check", sha256Hex(text), text);
-            return { status: 200, body: { ...JSON.parse(text), delivery_record_tx: e.tx, response_sha256: sha256Hex(text) } };
+            return { status: 200, body: { ...JSON.parse(text), delivery_record_tx: e.tx, delivery_ref: ref, response_sha256: sha256Hex(text) } };
           } catch (e) {
             return { status: 422, body: { error: "check_failed", message: `${e instanceof Error ? e.message : String(e)}. Your escrow is paid and released; ask again with the same escrow_id, claim_token and URL.` } };
           }
@@ -907,6 +909,7 @@ const sellerInFlight = new Map<string, Promise<unknown>>();
 const sellerCheckPerVisitor = new RateLimiter(6, 60_000);
 const sellerCheckSiteWide = new RateLimiter(60, 60_000);
 let sellerChecksRunning = 0;
+let paidChecksRunning = 0;
 const sellerChecksByClient = new Map<string, number>();
 const OWN_HOSTS = new Set([PUBLIC_URL, SELF_URL].map((u) => { try { return new URL(u).host.toLowerCase(); } catch { return ""; } }));
 const CHECK_NOTE = "Holds only for the payment terms in `asks` (payTo, amount, asset, network). Before paying, compare them with the 402 your own client received: a seller can answer differently to different callers.";
@@ -926,7 +929,7 @@ async function runSellerCheck(url: string, init: RequestInit, network: "testnet"
   };
 }
 /** One hosted seller check (MCP check_seller and the paid GET /check): public hosts only, cached, merged, rate-limited */
-async function hostedSellerCheck(rawUrl: string, init: RequestInit, network: "testnet" | "mainnet", payNetwork: string | undefined, client: string): Promise<unknown> {
+async function hostedSellerCheck(rawUrl: string, init: RequestInit, network: "testnet" | "mainnet", payNetwork: string | undefined, client: string, paid = false): Promise<unknown> {
     cardUrlAllowed(rawUrl);
     const u = new URL(rawUrl);
     u.hash = "";
@@ -942,11 +945,16 @@ async function hostedSellerCheck(rawUrl: string, init: RequestInit, network: "te
     const running = sellerInFlight.get(key);
     if (running) return running;
     // Concurrency first, so a request turned away as busy does not use up the visitor's or the site's allowance
+    // A paid check (x402 or escrow) is never turned away by the free tier's shared limits: it has its own two slots
     if ((sellerChecksByClient.get(client) ?? 0) >= 1) throw new Error("you already have a seller check running; wait for it to finish");
-    if (sellerChecksRunning >= 2) throw new Error("two seller checks are already running; try again in a few seconds");
-    if (!sellerCheckPerVisitor.take(client)) throw new Error("at most 6 seller checks a minute per visitor");
-    if (!sellerCheckSiteWide.take("all")) throw new Error("this server is busy checking sellers; try again in a minute");
-    sellerChecksRunning++;
+    if (paid) {
+      if (paidChecksRunning >= 2) throw new Error("two paid seller checks are already running; try again in a few seconds");
+    } else {
+      if (sellerChecksRunning >= 2) throw new Error("two seller checks are already running; try again in a few seconds");
+      if (!sellerCheckPerVisitor.take(client)) throw new Error("at most 6 seller checks a minute per visitor");
+      if (!sellerCheckSiteWide.take("all")) throw new Error("this server is busy checking sellers; try again in a minute");
+    }
+    if (paid) paidChecksRunning++; else sellerChecksRunning++;
     sellerChecksByClient.set(client, (sellerChecksByClient.get(client) ?? 0) + 1);
     const job = (async () => {
       try {
@@ -970,7 +978,7 @@ async function hostedSellerCheck(rawUrl: string, init: RequestInit, network: "te
       if (!/could not resolve host/.test(msg)) sellerChecks.set(key, { at: Date.now(), body: msg, ok: false });
       throw e;
     } finally {
-      sellerChecksRunning--;
+      if (paid) paidChecksRunning--; else sellerChecksRunning--;
       const n = (sellerChecksByClient.get(client) ?? 1) - 1;
       if (n <= 0) sellerChecksByClient.delete(client); else sellerChecksByClient.set(client, n);
       sellerInFlight.delete(key);

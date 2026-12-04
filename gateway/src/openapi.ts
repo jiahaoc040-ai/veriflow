@@ -9,7 +9,7 @@ export function openApi(o: { publicUrl: string; network: string; priceMicroCcd: 
     summary,
     "x-x402": x402,
     responses: {
-      "200": { description: "Delivered after settlement. A delivery record (veriflow:delivery:v1) is then registered on-chain for the payment; look it up at /delivery/{ref}", content: { "application/json": { schema: { type: "object" } } } },
+      "200": { description: "Delivered after settlement. A delivery record (veriflow:delivery:v1) is then registered on-chain for the payment, up to a daily cap; look it up at /delivery/{ref}", content: { "application/json": { schema: { type: "object" } } } },
       "402": { description: `Payment required: ${price} over x402 (PAYMENT-REQUIRED header). The buyer pays agent #${o.agentTokenId}'s on-chain wallet` },
       "403": { description: "The buyer has no current eligibility proof, or its agent identity was refused. Nothing is charged" },
     },
@@ -25,7 +25,7 @@ export function openApi(o: { publicUrl: string; network: string; priceMicroCcd: 
       description: `x402 seller on Concordium (agent #${o.agentTokenId}). Paid: a pre-payment check of any x402 seller, and a daily BTC/ETH regime call committed on-chain before its outcome. Every route below except the paid ones is free.`,
       license: { name: "MIT" },
       // Read by agents (and x402 Doctor) to judge whether this service fits their task
-      "x-guidance": `Call GET /check?url=<seller's paid URL> (add &network=mainnet for a Concordium mainnet seller) before paying any other x402 seller. It returns would_pay true or false with each check: the seller is registered and Active in the Concordium CIS-8004 Agent Registry, its badge and Agent Card hash match the chain, and the payTo it asks for is that agent's on-chain wallet or a key bound to its owner in CIS-8. Pay only when would_pay is true. Costs ${price}; a check that cannot be completed is not charged, and each delivered verdict is recorded on-chain (GET /delivery/{payment tx}). GET /signal/{asset} sells a daily BTC/ETH regime call committed on-chain before its outcome; it is a worked example, not trading advice.`,
+      "x-guidance": `Call GET /check?url=<seller's paid URL> (add &network=mainnet for a Concordium mainnet seller) before paying any other x402 seller. It returns would_pay true or false with each check: the seller is registered and Active in the Concordium CIS-8004 Agent Registry, its badge and Agent Card hash match the chain, and the payTo it asks for is that agent's on-chain wallet or a key bound to its owner in CIS-8. Pay only when would_pay is true. Costs ${price}; over x402 a check that cannot be completed is not charged (through the escrow the check runs after release, and a failed one can be collected again), and each delivered verdict is recorded on-chain (GET /delivery/{payment tx}). GET /signal/{asset} sells a daily BTC/ETH regime call committed on-chain before its outcome; it is a worked example, not trading advice.`,
     },
     servers: [{ url: o.publicUrl }],
     paths: {
@@ -58,8 +58,8 @@ export function openApi(o: { publicUrl: string; network: string; priceMicroCcd: 
       "/onchain/{tx}": { get: { summary: "Read an anchor transaction back from a Concordium node", parameters: [{ name: "tx", in: "path", required: true, schema: str("Transaction hash") }], responses: json("Transaction") } },
       ...(o.escrowContract
         ? {
-            "/escrow-sale/{asset}/quote": { get: { summary: `Quote for buying a call through the escrow contract <${o.escrowContract},0>`, parameters: [{ name: "asset", in: "path", required: true, schema: str("Asset", { enum: ["BTC", "ETH"] }) }, { name: "buyer", in: "query", required: true, schema: str("The paying Concordium account") }], responses: json("Quote: contract, memo, claim token") } },
-            "/escrow-sale/{asset}/deliver": { post: { summary: "Collect a released escrow purchase", parameters: [{ name: "asset", in: "path", required: true, schema: str("Asset") }], requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["escrow_id", "claim_token"], properties: { escrow_id: { type: "string" }, claim_token: { type: "string" } } } } } }, responses: json("The call, after the escrow was read back as Released to the seller") } },
+            "/escrow-sale/{asset}/quote": { get: { summary: `Quote for buying a call (BTC, ETH) or a seller check (CHECK) through the escrow contract <${o.escrowContract},0>`, parameters: [{ name: "asset", in: "path", required: true, schema: str("What to buy", { enum: ["BTC", "ETH", "CHECK"] }) }, { name: "buyer", in: "query", required: true, schema: str("The paying Concordium account") }, { name: "url", in: "query", required: false, schema: str("CHECK only: the seller's paid https URL") }, { name: "network", in: "query", required: false, schema: str("CHECK only", { enum: ["testnet", "mainnet"] }) }], responses: json("Quote: contract, memo, claim token") } },
+            "/escrow-sale/{asset}/deliver": { post: { summary: "Collect a released escrow purchase", parameters: [{ name: "asset", in: "path", required: true, schema: str("Asset") }], requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["escrow_id", "claim_token"], properties: { escrow_id: { type: "string" }, claim_token: { type: "string" }, url: { type: "string", description: "CHECK only: the URL quoted" }, network: { type: "string", enum: ["testnet", "mainnet"] } } } } } }, responses: json("The call, after the escrow was read back as Released to the seller") } },
           }
         : {}),
       "/health": { get: { summary: "Deployed commit and operator status", responses: json("Health") } },

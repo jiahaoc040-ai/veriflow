@@ -182,11 +182,37 @@ test("one payment, one day's call: after the call changes, the old purchase is n
   assert.equal(d.body.error, "call_replaced");
 });
 
-test("no quotes in the minutes before 00:00 UTC", async () => {
-  const s = setup({ t0: Date.parse("2026-11-29T23:50:00Z") });
-  const q = await s.sale.quote("BTC", BUYER);
+test("a call bought before 00:00 UTC and collected after it is still the call that was bought", async () => {
+  const asked: (string | undefined)[] = [];
+  let t = Date.parse("2026-11-29T23:50:00Z");
+  const escrows = new Map<bigint, EscrowRecord>();
+  const sale = escrowSale({
+    contract: "<13171,0>", explorer: "https://x", tokenId: 1313n, payTo: SELLER, priceMicroCcd: 1_000_000n, secret: Buffer.from("s"),
+    readEscrow: async (id) => escrows.get(id) ?? null,
+    serveSignal: async (asset, asOf) => { asked.push(asOf); return { status: 200, body: { signal: { asset, as_of: asOf ?? "2026-11-29" }, commitment: "c0ffee" } }; },
+    isAccount: (a) => a.length === 50,
+    assets: ["BTC", "ETH"],
+    now: () => t,
+  });
+  const q = await sale.quote("BTC", BUYER);
+  assert.equal(q.ok, true);
+  if (!q.ok) return;
+  assert.match(q.quote.memo, /:20261128$/);
+  escrows.set(50n, { buyer: BUYER, tokenId: "1313", amountMicroCcd: 1_000_000n, paidAt: new Date(t + 60_000), claimAfter: new Date(t), walletAtPay: SELLER, state: "Released", paidTo: SELLER, memo: q.quote.memo });
+  t += 20 * 60_000; // 00:10 UTC: another day's call is on sale now
+  const d = await sale.deliver("BTC", "50", q.quote.claim_token);
+  assert.equal(d.status, 200);
+  assert.deepEqual(asked, ["2026-11-28"]);
+});
+
+test("no quote for an asset that is not sold (the buyer would pay for nothing)", async () => {
+  const sale = escrowSale({
+    contract: "<13171,0>", explorer: "https://x", tokenId: 1313n, payTo: SELLER, priceMicroCcd: 1_000_000n, secret: Buffer.from("s"),
+    readEscrow: async () => null, serveSignal: async () => ({ status: 404, body: {} }), isAccount: (a) => a.length === 50, assets: ["BTC", "ETH"],
+  });
+  const q = await sale.quote("DOGE", BUYER);
   assert.equal(q.ok, false);
-  if (!q.ok) assert.equal(q.error, "day_rollover");
+  if (!q.ok) assert.equal(q.error, "bad_asset");
 });
 
 test("after a delivery the sale reports it once per collect, and adds what the hook returns", async () => {
@@ -230,7 +256,7 @@ test("a seller check bought through the escrow: the memo binds the URL and netwo
   const q = await sale.quote("CHECK", BUYER, false, { url: "https://seller.example/paid", network: "mainnet" });
   assert.equal(q.ok, true);
   if (!q.ok) return;
-  assert.match(q.quote.memo, /^vf1:CHECK:[0-9a-z]+:[0-9a-f]{8}:m[0-9a-f]{8}$/);
+  assert.match(q.quote.memo, /^vf1:CHECK:[0-9a-z]+:[0-9a-f]{8}:m[0-9a-f]{16}$/);
   assert.ok(Buffer.byteLength(q.quote.memo + ":" + "a".repeat(16)) <= 64);
   escrows.set(40n, { buyer: BUYER, tokenId: "1313", amountMicroCcd: 1_000_000n, paidAt: new Date(t), claimAfter: new Date(t), walletAtPay: SELLER, state: "Held", paidTo: null, memo: q.quote.memo });
   const target = { url: "https://seller.example/paid", network: "mainnet" };

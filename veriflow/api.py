@@ -141,14 +141,14 @@ def health():
 
 
 @app.get("/signal/{asset}")
-def get_signal(asset: str, x_veriflow_gateway: str | None = Header(default=None)):
+def get_signal(asset: str, as_of: str | None = None, x_veriflow_gateway: str | None = Header(default=None)):
     asset = asset.upper()
     if asset not in SYMBOLS:
         raise HTTPException(404, f"unsupported asset: {asset}; available: {list(SYMBOLS)}")
     if not _from_gateway(x_veriflow_gateway):
         raise HTTPException(402, "Payment required: get the signal through the x402 payment gateway")
     if SIGNAL_VERSION == "v2":
-        return _v2_signal(asset)
+        return _v2_signal(asset, as_of)
     s = latest_signal(asset, build_factors(_supply(), _prices(asset)))
     # One official signal per asset and close: if today's was already issued (daily job or an earlier buyer), sell the same one and create no new commitment.
     # Otherwise every purchase would add a hash, the record would hold several per day, and nobody could show the seller did not bet both ways.
@@ -164,9 +164,16 @@ def get_signal(asset: str, x_veriflow_gateway: str | None = Header(default=None)
     return {"signal": s.__dict__, "canonical": s.canonical(), "commitment": commitment}
 
 
-def _v2_signal(asset: str) -> dict:
-    """v2: sell only yesterday's close call, produced by daily-v2 (GitHub Actions) and already committed to contract v2; no new signal is created here"""
-    as_of = (pd.Timestamp.now(tz="UTC").normalize() - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+def _v2_signal(asset: str, as_of: str | None = None) -> dict:
+    """v2: sell only yesterday's close call, produced by daily-v2 (GitHub Actions) and already committed to contract v2; no new signal is created here.
+    as_of (gateway only, e.g. an escrow purchase collected after 00:00 UTC): the call that was on sale the day before, never older"""
+    today = pd.Timestamp.now(tz="UTC").normalize()
+    current = (today - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    previous = (today - pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+    if as_of is None:
+        as_of = current
+    elif as_of not in (current, previous):
+        raise HTTPException(410, f"as_of must be {current} or {previous}")
     rows = [r for r in ledger.for_day(asset, as_of) if '"momentum_e6":' in r["canonical"] and r["anchor_tx"]]
     if not rows:
         raise HTTPException(503, f"The {asset} call for the {as_of} close is not committed on-chain yet. Nothing was charged; try again later.")

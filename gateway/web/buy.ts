@@ -18,6 +18,7 @@ type Wallet = {
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const retryAfter = (r: Response) => Math.max(3000, Number(r.headers.get("retry-after") ?? 10) * 1000);
 let explorer = "https://ccdexplorer.io/testnet";
 const txa = (hex: string, text: string) => `<a href="${esc(`${explorer}/transaction/${hex}`)}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
@@ -128,7 +129,7 @@ async function finish(w: Wallet, cfg: Cfg, asset: string, account: string, q: Qu
   for (let i = 0; i < 40 && !found; i++) {
     const f = await fetch(`/escrow-sale/${asset}/find?buyer=${encodeURIComponent(account)}&memo=${encodeURIComponent(q.memo)}`);
     if (f.ok) found = await f.json();
-    else await sleep(3000);
+    else await sleep(f.status === 429 ? retryAfter(f) : 3000);
   }
   if (!found) throw new Error(`Your escrow was not found yet. If the pay transaction above succeeded, the CCD are held for you in the contract, not lost: keep this tab, or note memo ${q.memo} and claim token ${q.claim_token}, and press “Resume” later.`);
   s3.className = "ok";
@@ -164,7 +165,7 @@ async function collect(asset: string, id: string, claim: string, check?: Check) 
       $("signal").innerHTML = `<p class="result ${b.would_pay ? "ok" : "bad"}">${b.would_pay ? "Would pay: every check passes." : `Would not pay${fail ? `: “${esc(fail.name)}” fails` : ""}.`}</p>
         <p class="links muted">${b.network === "mainnet" ? "Concordium mainnet · " : ""}${b.agent ? `agent #${esc(b.agent)} · ` : ""}${esc(check.url)}</p>
         <ul>${checks.map((c) => `<li class="${c.ok ? "ok" : "bad"}">${c.ok ? "✅" : "❌"} ${esc(c.name)} <span class="mono muted">${esc(String(c.detail).slice(0, 200))}</span></li>`).join("")}</ul>
-        <p class="links">${b.delivery_record_tx ? `Recorded on-chain: ${txa(b.delivery_record_tx, "delivery record")} · ` : ""}<a href="/delivery/escrow-13171-${esc(id)}">the exact verdict and its hash</a></p>`;
+        <p class="links">${b.delivery_record_tx ? `Recorded on-chain: ${txa(b.delivery_record_tx, "delivery record")} · ` : ""}<a href="/delivery/${esc(String(b.delivery_ref ?? ""))}">the exact verdict and its hash</a></p>`;
       try { sessionStorage.removeItem(SAVE); } catch { /* ignore */ }
       return;
     }
@@ -179,11 +180,12 @@ async function collect(asset: string, id: string, claim: string, check?: Check) 
       if (b.delivery_record?.ref) void deliveryRecord(String(b.delivery_record.ref));
       return;
     }
-    if (d.status !== 409 && d.status < 500) { s5.className = "bad"; s5.innerHTML = `❌ ${esc(b.message ?? b.error)}`; return; }
-    await sleep(3000);
+    // 409: not released yet; 429: polled too often (wait as told); 422 for a check: the seller could not be reached, try again
+    if (d.status !== 409 && d.status !== 429 && !(check && d.status === 422) && d.status < 500) { s5.className = "bad"; s5.innerHTML = `❌ ${esc(b.message ?? b.error)}`; return; }
+    await sleep(d.status === 429 ? Math.max(3000, Number(b.retry_after_s ?? 10) * 1000) : 3000);
   }
   s5.className = "bad";
-  s5.innerHTML = `❌ Not collected yet. Reload this page (same tab) and press “Resume” before 00:00 UTC; or note escrow ${esc(id)} and claim token ${esc(claim)}.`;
+  s5.innerHTML = `❌ Not collected yet. Reload this page (same tab) and press “Resume” within 24 hours; or note escrow ${esc(id)} and claim token ${esc(claim)}.`;
 }
 
 /** The seller's on-chain record of this delivery: escrow id + the commitment of the call handed over */

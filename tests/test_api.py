@@ -218,3 +218,24 @@ def test_v2_mode_sells_only_the_committed_v2_row(tmp_path, monkeypatch):
     api.ledger.set_anchor(commit, "tx1")
     body = c.get("/signal/BTC", headers=h).json()
     assert body["commitment"] == commit and body["anchor_tx"] == "tx1" and body["contract"] == "v2"
+
+
+def test_v2_as_of_serves_only_the_current_or_previous_day(tmp_path, monkeypatch):
+    """An escrow purchase collected after 00:00 UTC still gets the call it paid for: the gateway may ask for the previous day, never older"""
+    import hashlib
+    import pandas as pd
+    from sqlalchemy import text
+    monkeypatch.setenv("SIGNAL_VERSION", "v2")
+    api, c = make_client(tmp_path, monkeypatch)
+    h = {"X-VeriFlow-Gateway": "s"}
+    today = pd.Timestamp.now(tz="UTC").normalize()
+    prev = (today - pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+    old = (today - pd.Timedelta(days=3)).strftime("%Y-%m-%d")
+    canon = '{"as_of":"%s","asset":"BTC","momentum_e6":-5,"nonce":"%s","signal":"RISK_OFF"}' % (prev, "1" * 32)
+    commit = hashlib.sha256(canon.encode()).hexdigest()
+    with api.ledger.engine.begin() as conn:
+        conn.execute(text("INSERT INTO signals VALUES (:c,'BTC',:d,'RISK_OFF',1.0,:k,'x','tx2')"), {"c": commit, "d": prev, "k": canon})
+    body = c.get(f"/signal/BTC?as_of={prev}", headers=h).json()
+    assert body["commitment"] == commit
+    assert c.get(f"/signal/BTC?as_of={old}", headers=h).status_code == 410
+    assert c.get(f"/signal/BTC?as_of={prev}").status_code == 402  # still gateway only

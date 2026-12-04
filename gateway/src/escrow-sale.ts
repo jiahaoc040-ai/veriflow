@@ -40,7 +40,10 @@ export type EscrowSaleOptions = {
   minutes?: number;
   secret?: Buffer;
   readEscrow: (id: bigint) => Promise<EscrowRecord | null>;
-  serveSignal: (asset: string) => Promise<{ status: number; body: Record<string, unknown> }>;
+  /** asOf: the day of the call that was bought (an escrow can be collected after 00:00 UTC, when another day's call is on sale) */
+  serveSignal: (asset: string, asOf?: string) => Promise<{ status: number; body: Record<string, unknown> }>;
+  /** Assets that are actually sold (others are refused at the quote, before anyone pays) */
+  assets?: string[];
   /** Sell the seller check too (asset CHECK): run it for this URL after the escrow is released; the same escrow id must get the same answer */
   serveCheck?: (url: string, network: "testnet" | "mainnet", escrowId: bigint) => Promise<{ status: number; body: Record<string, unknown> }>;
   isAccount: (s: string) => boolean;
@@ -83,10 +86,11 @@ const ASSET = /^[A-Z]{2,10}$/;
 // vf1:<asset>:<pay before, base 36 seconds>:<random>[:<first 16 hex of the buyer's audit record (VAA) tx>]; at most 64 bytes
 // vf1:<asset>:<pay before>:<random>[:<as_of, YYYYMMDD>][:<proof record>]: the as_of binds the purchase to one day's call
 // For a check (asset CHECK) the fourth part is t|m (network) and the first 8 hex of SHA-256(url): the memo binds the purchase to one URL
-const MEMO = /^vf1:([A-Z]{2,10}):([0-9a-z]{1,10}):([0-9a-f]{8,12})(?::(\d{8}|[tm][0-9a-f]{8}))?(?::([0-9a-f]{16}))?$/;
+const MEMO = /^vf1:([A-Z]{2,10}):([0-9a-z]{1,10}):([0-9a-f]{8,12})(?::(\d{8}|[tm][0-9a-f]{16}|[tm][0-9a-f]{8}))?(?::([0-9a-f]{16}))?$/;
 export type CheckTarget = { url: string; network: "testnet" | "mainnet" };
 const CHECK = "CHECK";
-const checkTag = (c: CheckTarget) => `${c.network === "mainnet" ? "m" : "t"}${createHash("sha256").update(c.url).digest("hex").slice(0, 8)}`;
+// 16 hex (64 bits) in new memos, so another URL cannot be found with the same tag; quotes issued before that used 8
+const checkTag = (c: CheckTarget, hex = 16) => `${c.network === "mainnet" ? "m" : "t"}${createHash("sha256").update(c.url).digest("hex").slice(0, hex)}`;
 const validCheck = (c?: { url?: unknown; network?: unknown }): CheckTarget | null => {
   const url = typeof c?.url === "string" ? c.url.trim() : "";
   if (!/^https:\/\/\S+$/.test(url) || url.length > 2048) return null;
@@ -110,6 +114,7 @@ export function escrowSale(o: EscrowSaleOptions) {
     const asset = assetIn.toUpperCase();
     if (!ASSET.test(asset)) return { ok: false, status: 400, error: "bad_asset", message: "asset: 2–10 letters, e.g. BTC" };
     const check = asset === CHECK ? validCheck(checkIn) : null;
+    if (asset !== CHECK && o.assets && !o.assets.includes(asset)) return { ok: false, status: 400, error: "bad_asset", message: `Sold here: ${o.assets.join(", ")}.` };
     if (asset === CHECK && (!o.serveCheck || !check)) return { ok: false, status: 400, error: "bad_url", message: o.serveCheck ? "url: the seller's paid https URL (and network=mainnet for a mainnet seller)" : "Checks are not sold through the escrow here." };
     if (!o.isAccount(buyer)) return { ok: false, status: 400, error: "bad_buyer", message: "buyer: the Concordium account that will pay into the escrow" };
     let proofRef: string | undefined;
@@ -119,9 +124,6 @@ export function escrowSale(o: EscrowSaleOptions) {
       proofRef = c.proofRef && /^[0-9a-f]{64}$/.test(c.proofRef) ? c.proofRef : undefined;
     }
     const t0 = now();
-    // The call changes at 00:00 UTC: no quote that could be paid and collected across that boundary
-    const untilMidnight = DAY_MS - (t0 % DAY_MS);
-    if (!check && untilMidnight < ttl + 5 * 60_000) return { ok: false, status: 503, error: "day_rollover", message: `The call changes at 00:00 UTC; quotes resume then (in ${Math.ceil(untilMidnight / 60_000)} min).` };
     const payBefore = t0 + ttl;
     const asOf = asOfAt(t0);
     // The memo carries the buyer's proof record, so the payment transaction itself names the zero-knowledge check it relied on
@@ -184,17 +186,17 @@ export function escrowSale(o: EscrowSaleOptions) {
 
     if (asset === CHECK) {
       const check = validCheck(checkIn);
-      if (!o.serveCheck || !check || m[4] !== checkTag(check)) return no(403, "not_your_purchase", "This escrow was not paid for a check of this URL and network.");
+      if (!o.serveCheck || !check || !m[4] || m[4] !== checkTag(check, m[4].length - 1)) return no(403, "not_your_purchase", "This escrow was not paid for a check of this URL and network.");
       const c = await o.serveCheck(check.url, check.network, id);
       if (c.status !== 200) return c;
       return { status: 200, body: { ...c.body, payment: { via: "escrow", contract: o.contract, escrow_id: id.toString(), buyer: e.buyer, state: e.state, agent: o.tokenId.toString(), paid_to: e.paidTo, checked: "read back from the escrow contract before the check was run: paid for this agent with this quote's memo (which names the URL) by the quoted buyer, and paid out to the wallet the registry named" } } };
     }
-    const s = await o.serveSignal(asset);
+    // One payment, one day's call: the one on sale when the quote was issued, even if it is collected after 00:00 UTC
+    const boughtAsOf = m[4] && /^\d{8}$/.test(m[4]) ? `${m[4].slice(0, 4)}-${m[4].slice(4, 6)}-${m[4].slice(6, 8)}` : undefined;
+    const s = await o.serveSignal(asset, boughtAsOf);
     if (s.status !== 200) return s;
-    // One payment, one day's call: the one on sale when the quote was issued
-    const boughtAsOf = m[4] ? `${m[4].slice(0, 4)}-${m[4].slice(4, 6)}-${m[4].slice(6, 8)}` : undefined;
     const servedAsOf = (s.body.signal as { as_of?: string } | undefined)?.as_of;
-    if (boughtAsOf && servedAsOf !== boughtAsOf) return no(410, "call_replaced", `This purchase was for the call as of ${boughtAsOf}; the call on sale is now ${servedAsOf ?? "a newer one"}. Collect within the same UTC day.`);
+    if (boughtAsOf && servedAsOf !== boughtAsOf) return no(410, "call_replaced", `This purchase was for the call as of ${boughtAsOf}; it could not be served (got ${servedAsOf ?? "none"}).`);
     const ref = m[5];
     const current = ref ? o.proofOf?.(e.buyer) : undefined;
     const extra = o.onDelivered?.(id, asset, s.body) ?? {};

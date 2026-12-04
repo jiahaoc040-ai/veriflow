@@ -98,3 +98,21 @@ test("records sent before the store existed are served as known", async () => {
   const r = createDeliveryRecorder({ register: async () => "x", canSpend: () => true, perDay: 1, known: [k], log: () => {} });
   assert.equal((await r.get(TX))?.tx, "c".repeat(64));
 });
+
+test("two collects of one purchase at the same moment send one record (the store answers slowly)", async () => {
+  const db = new Map<string, any>();
+  const store = { load: async (r: string) => { await new Promise((ok) => setTimeout(ok, 20)); return db.get(r) ?? null; }, save: async (e: any) => void db.set(e.ref, e) };
+  let sent = 0;
+  const rec = createDeliveryRecorder({ register: async () => { sent++; return "a".repeat(64); }, canSpend: () => true, perDay: 10, store, log: () => {} });
+  const all = await Promise.all(Array.from({ length: 10 }, () => rec.record(TX, "check", H)));
+  assert.equal(sent, 1);
+  assert.ok(all.every((e) => e.tx === "a".repeat(64)));
+});
+
+test("a check's body is kept even when the day's records are used up", async () => {
+  const body = '{"would_pay":false}';
+  const rec = createDeliveryRecorder({ register: async () => "a".repeat(64), canSpend: () => true, perDay: 0, log: () => {} });
+  const e = await rec.record(TX, "check", sha256Hex(body), body);
+  assert.equal(e.state, "skipped");
+  assert.equal(e.body, body);
+});

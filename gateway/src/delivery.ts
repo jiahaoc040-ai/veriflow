@@ -100,26 +100,43 @@ export function createDeliveryRecorder(o: {
     entries.set(e.ref, e);
   };
 
+  const pending = new Map<string, Promise<DeliveryEntry>>();
+  async function attempt(ref: string, resource: string, sha256: string, body?: string): Promise<DeliveryEntry> {
+    const prev = await lookup(ref);
+    if (prev && prev.state !== "failed") return prev;
+    const at = new Date(now()).toISOString();
+    let data: string;
+    try { data = deliveryRecord(ref, resource, sha256); } catch (e) { log(`delivery record not made: ${e instanceof Error ? e.message : e}`); return { ref, resource, sha256, data: "", tx: null, state: "failed", why: "malformed", at }; }
+    // A check's exact body is kept with the entry, recorded on-chain or not, so a repeat collect gets the same verdict
+    const kept = body !== undefined && resource === "check" && sha256Hex(body) === sha256 ? { body } : {};
+    const d = at.slice(0, 10);
+    if (day.d !== d) Object.assign(day, { d, n: 0 });
+    const skip = async (why: string) => { const e: DeliveryEntry = { ref, resource, sha256, data, tx: null, state: "skipped", why, at, ...kept }; keep(e); log(`delivery record for ${ref} skipped: ${why}`); await persist(e); return e; };
+    if (day.n >= o.perDay) return skip(`${o.perDay} already today`);
+    if (!o.canSpend()) return skip("operator balance reserved for commits and reveals");
+    day.n++;
+    const e: DeliveryEntry = { ref, resource, sha256, data, tx: null, state: "sending", at, ...kept };
+    keep(e);
+    try {
+      e.tx = await o.register(data); e.state = "sent"; log(`delivery record for ${ref}: ${e.tx}`);
+    } catch (err) {
+      e.state = "failed"; e.why = err instanceof Error ? err.message : String(err); log(`delivery record for ${ref} not sent: ${e.why}`);
+    }
+    await persist(e);
+    return e;
+  }
+
   return {
-    /** Fire and forget: delivery is never delayed or refused because a record could not be sent. Once per ref */
-    async record(ref: string, resource: string, sha256: string, body?: string): Promise<DeliveryEntry> {
-      const prev = await lookup(ref);
-      if (prev && prev.state !== "failed") return prev;
-      let data: string;
-      try { data = deliveryRecord(ref, resource, sha256); } catch (e) { log(`delivery record not made: ${e instanceof Error ? e.message : e}`); return Promise.resolve({ ref, resource, sha256, data: "", tx: null, state: "failed", why: "malformed", at: new Date(now()).toISOString() }); }
-      const at = new Date(now()).toISOString();
-      const d = at.slice(0, 10);
-      if (day.d !== d) Object.assign(day, { d, n: 0 });
-      const skip = (why: string) => { const e: DeliveryEntry = { ref, resource, sha256, data, tx: null, state: "skipped", why, at }; keep(e); log(`delivery record for ${ref} skipped: ${why}`); return Promise.resolve(e); };
-      if (day.n >= o.perDay) return skip(`${o.perDay} already today`);
-      if (!o.canSpend()) return skip("operator balance reserved for commits and reveals");
-      day.n++;
-      const e: DeliveryEntry = { ref, resource, sha256, data, tx: null, state: "sending", at, ...(body !== undefined && resource === "check" && sha256Hex(body) === sha256 ? { body } : {}) };
-      keep(e);
-      return o.register(data).then(
-        async (tx) => { e.tx = tx; e.state = "sent"; log(`delivery record for ${ref}: ${tx}`); await persist(e); return e; },
-        (err) => { e.state = "failed"; e.why = err instanceof Error ? err.message : String(err); log(`delivery record for ${ref} not sent: ${e.why}`); return e; },
-      );
+    /**
+     * Fire and forget: delivery is never delayed or refused because a record could not be sent. Once per ref: two collects
+     * of the same purchase at the same moment share one attempt (claimed before any await), so they cannot send two records.
+     */
+    record(ref: string, resource: string, sha256: string, body?: string): Promise<DeliveryEntry> {
+      const busy = pending.get(ref);
+      if (busy) return busy;
+      const p = attempt(ref, resource, sha256, body).finally(() => pending.delete(ref));
+      pending.set(ref, p);
+      return p;
     },
     get: lookup,
   };
