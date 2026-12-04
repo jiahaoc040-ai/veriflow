@@ -17,7 +17,7 @@ The GitHub Action, in any repository ([its README](https://github.com/jiahaoc040
 
 ```yaml
 # .github/workflows/check.yml: on: { schedule: [{ cron: "30 1 * * *" }], workflow_dispatch: {} }
-- uses: jiahaoc040-ai/concordium-x402-seller-check@v1.0.0
+- uses: jiahaoc040-ai/concordium-x402-seller-check@v1.1.0
   with:
     url: https://x402-doctor.fizzl.eu/api/v1/preflight   # the seller's paid route (answers HTTP 402)
     network: mainnet                                     # default testnet
