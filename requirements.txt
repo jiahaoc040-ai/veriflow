@@ -1,8 +1,9 @@
 numpy
 pandas>=3.1.1
 httpx
-fastapi==0.163.1  # 0.165.1 fails at request time (telemetry get_logger TypeError)
+fastapi==0.163.1
 starlette==1.7.0
+opentelemetry-api==1.45.2  # 1.46.0 changed get_logger(); fastapi 0.163–0.165 then raises on every request
 uvicorn
 python-dotenv
 pytest
