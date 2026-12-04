@@ -624,11 +624,11 @@ function operatorCanSpend(min: number, fee = 6): boolean {
 
 // Delivery records: one register-data transaction per paid delivery, naming the payment and the hash of what was handed over
 const DELIVERY_PREFIX_TEXT = "veriflow:delivery:v1:";
-const DELIVERY_MIN_CCD = Number(env("DELIVERY_MIN_OPERATOR_CCD", "150"));
+const DELIVERY_MIN_CCD = Number(env("DELIVERY_MIN_OPERATOR_CCD", "500"));
 const deliveries = createDeliveryRecorder({
   register: (text) => anchorer.registerText(text),
   canSpend: () => operatorCanSpend(DELIVERY_MIN_CCD),
-  perDay: Number(env("DELIVERY_RECORDS_PER_DAY", "10")),
+  perDay: Number(env("DELIVERY_RECORDS_PER_DAY", "30")),
   store: process.env.DATABASE_URL ? postgresDeliveryStore(process.env.DATABASE_URL, pgSsl(process.env.DATABASE_URL)) : undefined,
   // Sent before records were stored (the first one, 2026-11-30 05:51 UTC); its response body was not kept
   known: [{
@@ -746,7 +746,7 @@ app.use(
         makeAgent: async () => (await import("./agent.js")).createBuyerAgent({ keyFile: DEMO_KEY, gateway: PUBLIC_URL, agentTokenId: env("DEMO_BUYER_AGENT", "1478"), ccdOnly: true, requireSeller: true }),
         counter: demoCounter,
         dailyLimit: Number(env("DEMO_DAILY_LIMIT", "20")),
-        perIpPerHour: Number(env("DEMO_PER_IP_PER_HOUR", "3")),
+        perIpPerHour: Number(env("DEMO_PER_IP_PER_HOUR", "5")),
         ipOf: (q) => clientKey(visitorIp(q)),
         lock: demoLock,
         recheckOf: (tx) => recheckAnchors.get(tx) ?? null,

@@ -60,6 +60,9 @@
   a.button { display:inline-block; padding:10px 16px; border:1px solid var(--line); border-radius:8px; color:var(--accent); font-weight:600; text-decoration:none; }
   a.button.primary { background:var(--accent); color:#fff; border:0; }
   .info { color:var(--muted); }
+  .limits, .outside { margin:-12px 0 14px; color:var(--muted); }
+  .pcrow { scroll-margin-top: 12px; }
+  .summary.note { font-weight:400; color:var(--muted); }
   .summary { margin:10px 0 6px; padding:10px 12px; border-radius:8px; background:var(--card); border:1px solid var(--line); font-weight:600; }
   .small { font-size:12px; } .lead { margin-top:0; font-size:13px; } .verdict { margin:6px 0 0; font-weight:600; }
 
@@ -106,7 +109,9 @@
   <section class="hero">
     <h1>Stop AI agents from paying impostors.</h1>
     <p class="sub">Before an AI agent pays another, VeriFlow checks on Concordium that the seller is the registered agent it claims to be, and that the money goes to that agent's own wallet.</p>
-    <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈30 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See an impostor-style seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install: our demo buyer pays testnet CCD.</span></p>
+    <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈45 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See an impostor-style seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install.</span></p>
+    <p class="small limits"><b>Plainly:</b> our demo buyer pays in <b>testnet</b> CCD · the checks read sellers live on Concordium <b>mainnet</b> too · the sample BTC/ETH call has shown <b>no edge</b> (every call so far is RISK_OFF).</p>
+    <p class="small outside"><b>Used outside this repo, so far:</b> another hackathon team, x402 Doctor, paid our seller through our npm guard (<a href="https://ccdexplorer.io/testnet/transaction/b5900b5944f31e505d4f7a4f3ddaac7b0a7f4761e4f0b3aedef2c52774b2982f" target="_blank" rel="noopener">payment, 29 Nov</a>) and posted its own check of this site, now a PASS (<a href="https://github.com/jiahaoc040-ai/veriflow/issues/21" target="_blank" rel="noopener">issue #21</a>) · a friend of the developer runs our GitHub Action daily in his own repository (<a href="https://github.com/tainanfamilynetflix-bit/x402-seller-watch/actions/runs/46902482279" target="_blank" rel="noopener">first run, 2 Dec</a>: x402 Doctor passes, vet402 S3 refused) · three buyer accounts outside the team. Small, and not demand.</p>
     <p class="sub small-sub">Any x402 seller can copy another agent's name, card and badge and put its own wallet in <code>payTo</code>. VeriFlow checks every payment against Concordium before the buyer signs: the seller must be an Active agent in the on-chain Agent Registry, owned by an identity-verified person, and the money must go to that agent's own registered wallet. In our read of mainnet on 30 Nov, <b>nearly 1 in 4 Active agents (1,279 of 5,589) could not be paid under this rule</b>, mostly because they never bound a wallet on-chain (1,125): a readiness gap, not a count of impostors (<a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet" target="_blank" rel="noopener">census</a>).</p>
     <p class="sub small-sub"><b>Why Concordium:</b> every agent owner is a verified identity; a buyer can prove "18+, allowed country" in zero knowledge; and a smart contract can read the Agent Registry inside the payment itself. VeriFlow uses all three. The BTC/ETH call sold here is only a sample product: the checks are the product, shipped as two npm packages (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">buyer guard</a>, <a href="https://www.npmjs.com/package/concordium-x402-seller" target="_blank" rel="noopener">seller checks</a>) and an escrow contract.</p>
     <div class="pillars">
@@ -126,7 +131,7 @@
 
   <div class="card try" id="paidCheck" hidden>
     <h2><span class="step">Try 1</span>Buy a seller check: the product</h2>
-      <p class="small muted">Paste any x402 seller's paid URL (the one that answers HTTP 402). Our buyer agent #1478 checks this site first, then pays 1 testnet CCD for <span class="mono">GET /check</span> on your URL. You see the verdict, the payment, and the record the seller registers on Concordium for it; your browser then hashes the verdict and compares it with that record. A check that cannot be completed is not charged. Filled in already with another team's seller on mainnet: just press <b>Buy this check</b>, or paste your own. <span id="pcLeft"></span></p>
+      <p class="small muted">Paste any x402 seller's paid URL (the one that answers HTTP 402). Our buyer agent #1478 checks this site first, then pays 1 testnet CCD for <span class="mono">GET /check</span> on your URL (the payment is on testnet; the check reads the seller's own network, mainnet included). You see the verdict, the payment, and the record the seller registers on Concordium for it; your browser then hashes the verdict and compares it with that record. A check that cannot be completed is not charged. Filled in already with another team's seller on mainnet: just press <b>Buy this check</b>, or paste your own. <span id="pcLeft"></span></p>
       <p class="btnrow pcrow"><input type="url" id="pcUrl" placeholder="https://seller.example/paid-route" value="https://x402-doctor.fizzl.eu/api/v1/preflight" aria-label="Seller URL"> <select id="pcNet" aria-label="Network"><option value="testnet">testnet</option><option value="mainnet" selected>mainnet</option></select> <button class="primary" id="pcGo">Buy this check</button></p>
       <p class="small">Try: <a href="#" class="pcEx" data-url="https://x402-doctor.fizzl.eu/api/v1/preflight" data-net="mainnet">x402 Doctor's /preflight (mainnet)</a> · <a href="#" class="pcEx" data-url="https://veriflow-yrhp.onrender.com/signal/BTC" data-net="testnet">this site's own seller (testnet)</a></p>
       <div id="pcOut"></div>
@@ -142,7 +147,8 @@
 
   <div class="card try" id="escrowDemo" hidden>
     <h2><span class="step">Try 3</span>Buy a BTC call through the escrow contract</h2>
-    <p class="muted lead">The same buyer buys a BTC call, but the money goes through our escrow contract <a id="escrowLink" class="mono" target="_blank" rel="noopener"></a> instead of a direct transfer, so the chain, not our server, decides whether it reaches agent <b>#1313</b>. The seller quotes a memo bound to this buyer (whose zero-knowledge proof is re-checked first); the signal is handed over only after the contract has paid, read back from the contract. The contract calls the CIS-8004 Agent Registry itself: when the CCD comes in (held only for an Active agent with an <span class="mono">agentWallet</span>, which it records), and again at release (paid only to that recorded wallet, only if the registry still names it). First it is asked about three agents it must refuse; those are read-only calls, nothing is sent. You pay and sign nothing. <span id="escrowLeft"></span></p>
+    <p class="muted lead">The same buyer buys a BTC call, but the money goes through our escrow contract <a id="escrowLink" class="mono" target="_blank" rel="noopener"></a>, so the chain, not our server, decides whether it reaches agent <b>#1313</b>: the contract reads the Agent Registry when paid and again at release, and pays only the wallet it recorded. You pay and sign nothing. <span id="escrowLeft"></span></p>
+    <details class="small muted"><summary>How it works, step by step</summary><p>The seller quotes a memo bound to this buyer (whose zero-knowledge proof is re-checked first); the signal is handed over only after the contract has paid, read back from the contract. The contract calls the CIS-8004 Agent Registry itself: when the CCD comes in (held only for an Active agent with an <span class="mono">agentWallet</span>, which it records), and again at release (paid only to that recorded wallet, only if the registry still names it). First it is asked about three agents it must refuse; those are read-only calls, nothing is sent.</p></details>
     <p class="btnrow"><button class="primary" id="escrowGo">Buy BTC through the escrow</button></p>
     <p class="small"><a href="/buy"><b>Or buy with your own wallet →</b></a> <span class="muted">Your Concordium Browser Wallet signs the pay and the release itself; the call is handed over once the contract has paid #1313.</span></p>
     <div id="escrowOut"></div>
@@ -159,11 +165,11 @@
 
   <h3 class="section-title">The seller's record</h3>
   <div class="grid">
-    <div class="card metric"><div class="n" id="issued">–</div><div class="l">signals issued</div></div>
+    <div class="card metric"><div class="n" id="issued">–</div><div class="l">calls committed on-chain (contracts v1 and v2)</div></div>
     <div class="card metric"><div class="n" id="scored">–</div><div class="l" id="scoredLabel">first reveal</div></div>
     <div class="card metric"><div class="n" id="dups">–</div><div class="l" id="dupsLabel">asset-days with more than one commit on contract v2</div></div>
   </div>
-  <p class="small" id="scoreLine"><b>The record so far</b> (<a href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/latest.json" target="_blank" rel="noopener">latest report</a>, <a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2/history" target="_blank" rel="noopener">every run</a>): <span id="scoreText">as of 2026-12-04 08:10 UTC, integrity 24/24 commits and 10/10 reveals, no failures; 5 scored days, all 10 calls <code>RISK_OFF</code> (the labels have never switched), so 0 against −3.4983% for always holding.</span> Calls that never change cannot be told apart from a constant; the report says so itself.</p>
+  <p class="small" id="scoreLine"><b>The record so far</b> (<a href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/latest.json" target="_blank" rel="noopener">latest report</a>, <a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2/history" target="_blank" rel="noopener">every run</a>): <span id="scoreText">as of 2026-12-04 08:10 UTC, integrity 24/24 commits and 10/10 v2 reveals due so far, no failures; 5 scored days, all 10 calls <code>RISK_OFF</code> (the labels have never switched), so 0 against −3.4983% for always holding.</span> Calls that never change cannot be told apart from a constant; the report says so itself.</p>
 
   <div class="card">
     <h2>On-chain commitments</h2>
@@ -244,7 +250,7 @@
         $("issued").textContent = tr.issued;
         if (tr.matured > 0) {
           $("scored").textContent = tr.matured;
-          $("scoredLabel").textContent = `calls past the ${tr.horizon_days}-day horizon, so revealable (the score covers only revealed calls; see below)`;
+          $("scoredLabel").textContent = `of them past the ${tr.horizon_days}-day horizon, so revealable (v1 and v2); the score below covers v2 only`;
         } else {
           // Nothing has matured yet: show when the first call can be revealed instead of a bare 0
           firstReveal.then((d) => {
@@ -315,7 +321,7 @@
   // Another team's reputation service (vet402) with no record for this seller: passed because it does not block, not because it vouched
   const infoOnly = (c) => c.ok && /independent delivery record/.test(c.name) && /unproven|not proven/i.test(String(c.detail));
   // Today's runs used up (or this visitor's): the server returns its most recent successful run, marked, with its time
-  const replayNote = (j) => (j && j.replay ? `<p class="summary bad">↺ Not a new run: ${j.replay.reason === "per_ip_limit" ? "your demo runs for this hour are used up" : "today's demo runs are used up"}, so this is the most recent ${j.replay.asset ? esc(j.replay.asset) + " " : ""}run, from ${esc(String(j.replay.at).replace("T", " ").slice(0, 16))} UTC${j.replay.asset ? "; the call's text stays hidden until its reveal" : ""}. Every link below opens on-chain.</p>` : "");
+  const replayNote = (j) => (j && j.replay ? `<p class="summary note">ℹ️ Showing the most recent completed purchase instead of a new one (${j.replay.reason === "per_ip_limit" ? "your demo runs for this hour are used up" : "today's demo runs are used up"}): the most recent ${j.replay.asset ? esc(j.replay.asset) + " " : ""}run, from ${esc(String(j.replay.at).replace("T", " ").slice(0, 16))} UTC${j.replay.asset ? "; the call's text stays hidden until its reveal" : ""}. Every link below opens on-chain.</p>` : "");
   // While a demo runs: the step it is probably on, and the seconds so far (the server answers once, at the end)
   function ticker(out, phases) {
     const t0 = Date.now();
@@ -337,7 +343,7 @@
     const n = Number(a.amount), net = String(a.network || ""), asset = String(a.asset || "");
     if (/^0x833589fcd6edb6e08f4c7c32d4f71b54bda02913$/i.test(asset)) return `${n / 1e6} USDC on Base`;
     if (/^0x036cbd53842c5426634e7929541ec2318f3dcf7e$/i.test(asset)) return `${n / 1e6} USDC on Base Sepolia`;
-    if (net.startsWith("ccd:") && (!asset || asset === "CCD")) return `${n / 1e6} CCD`;
+    if ((net.startsWith("ccd:") || asset === "CCD") && (!asset || asset === "CCD")) return `${n / 1e6} CCD`;
     return `${esc(String(a.amount))} of ${esc(asset.slice(0, 12))}… on ${esc(net)}`;
   };
   const syncLeft = (n) => { $("demoLeft").textContent = `(${n} demo purchases left today, UTC.)`; $("pcLeft").textContent = `(Shares the demo's daily budget: ${n} left today, UTC.)`; };
@@ -379,10 +385,12 @@
       const onchain = await get(`/onchain/${j.anchor_tx}`);
       const browserChecks = await check(j.commitment, onchain, j.canonical);
       const allOk = browserChecks.every((c) => c.ok);
-      const head = allOk
+      const head = allOk && j.replay
+        ? `<p class="summary ok">✅ Verified, most recent purchase (${esc(String(j.replay.at).replace("T", " ").slice(0, 16))} UTC): the seller passed every check before our agent signed, it paid 1 testnet CCD (${txa(j.payment_tx, "payment")}), and the ${esc(j.replay.asset || asset)} call it bought was committed on Concordium before its outcome; its text opens at the reveal, 7 days after the commit.</p>`
+        : allOk
         ? `<p class="summary ok">✅ Verified: the seller passed every check before we signed, we paid 1 testnet CCD (${txa(j.payment_tx, "payment")}), and the call we got is exactly what was committed on Concordium before its outcome.${gotLine(j.canonical)}</p>`
         : `<p class="summary bad">❌ The call does not match its on-chain commitment.</p>`;
-      out.innerHTML = replayNote(j) + head + `<details><summary class="small muted">Every step (${lines.length - 1 + browserChecks.length})</summary><ul class="checks">${lines.slice(0, -1).join("")}</ul><p class="mono small">Committed in <a href="${esc(j.commit_tx_url)}" target="_blank" rel="noopener">${esc(j.anchor_tx)}</a></p>` + render(browserChecks) + `</details>`;
+      out.innerHTML = head + replayNote(j) + `<details><summary class="small muted">Every step (${lines.length - 1 + browserChecks.length})</summary><ul class="checks">${lines.slice(0, -1).join("")}</ul><p class="mono small">Committed in <a href="${esc(j.commit_tx_url)}" target="_blank" rel="noopener">${esc(j.anchor_tx)}</a></p>` + render(browserChecks) + `</details>`;
       if (j.left_today !== null && j.left_today !== undefined) syncLeft(j.left_today);
     } catch (e) {
       out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;
@@ -430,20 +438,20 @@
         show(); await sleep(300);
       }
       if (!j.ok && j.step === "quote") { lines.push(step(false, "The seller gave no quote", `${j.quote.error}: ${j.quote.message}`)); show(); return; }
-      if (j.memo) { lines.push(`<li class="ok">✅ 0 · Quote from the seller: 1 CCD for agent #1313, memo <span class="mono">${esc(j.memo)}</span> <span class="muted">— bound to this buyer, after its zero-knowledge proof was re-checked${String(j.memo).split(":").length === 5 ? "; its last part names that proof's audit record, so the pay transaction itself records which proof it relied on" : ""}</span>${j.signal_purchase && j.signal_purchase.payment && j.signal_purchase.payment.buyer_proof_record ? ` · ${txa(j.signal_purchase.payment.buyer_proof_record, "proof record")}` : ""}</li>`); show(); await sleep(300); }
+      if (j.memo) { lines.push(`<li class="ok">✅ 1 · Quote from the seller: 1 CCD for agent #1313, memo <span class="mono">${esc(j.memo)}</span> <span class="muted">— bound to this buyer, after its zero-knowledge proof was re-checked${String(j.memo).split(":").length === 5 ? "; its last part names that proof's audit record, so the pay transaction itself records which proof it relied on" : ""}</span>${j.signal_purchase && j.signal_purchase.payment && j.signal_purchase.payment.buyer_proof_record ? ` · ${txa(j.signal_purchase.payment.buyer_proof_record, "proof record")}` : ""}</li>`); show(); await sleep(300); }
       if (!j.ok && j.step === "pay") { lines.push(step(false, "The contract refused the payment to #1313", `${j.pay.code} ${j.pay.error}`)); show(); return; }
-      lines.push(`<li class="ok">✅ 1 · Paid 1 CCD into the escrow (id ${esc(j.escrow_id)}): ${txa(j.pay.tx, "pay transaction")} <span class="muted">— the contract read <span class="mono">agentOf(1313)</span> from the registry and recorded wallet <span class="mono">${esc(acct(j.pay.wallet_at_pay))}</span></span></li>`); show(); await sleep(400);
-      lines.push(`<li class="ok">✅ 2 · At release the contract read the registry again <span class="muted">(the <span class="mono">CIS-8004.agentOf</span> call is in the release transaction's trace on CCDExplorer)</span></li>`); show(); await sleep(400);
+      lines.push(`<li class="ok">✅ 2 · Paid 1 CCD into the escrow (id ${esc(j.escrow_id)}): ${txa(j.pay.tx, "pay transaction")} <span class="muted">— the contract read <span class="mono">agentOf(1313)</span> from the registry and recorded wallet <span class="mono">${esc(acct(j.pay.wallet_at_pay))}</span></span></li>`); show(); await sleep(400);
+      lines.push(`<li class="ok">✅ 3 · At release the contract read the registry again <span class="muted">(the <span class="mono">CIS-8004.agentOf</span> call is in the release transaction's trace on CCDExplorer)</span></li>`); show(); await sleep(400);
       if (!j.ok) { lines.push(step(false, "Release was refused", `${j.release.code} ${j.release.error}`)); show(); return; }
       const t = (j.release.transfers || [])[0];
-      lines.push(step(j.paid_recorded_wallet, `3 · The contract paid ${t ? Number(t.micro_ccd) / 1e6 : "?"} CCD to ${acct(t && t.to)}${j.paid_recorded_wallet ? ", the wallet it recorded at payment" : ", NOT the recorded wallet"}`)); show();
+      lines.push(step(j.paid_recorded_wallet, `4 · The contract paid ${t ? Number(t.micro_ccd) / 1e6 : "?"} CCD to ${acct(t && t.to)}${j.paid_recorded_wallet ? ", the wallet it recorded at payment" : ", NOT the recorded wallet"}`)); show();
       lines.push(`<li class="muted">${txa(j.release.tx, "release transaction")} · escrow state now <b>${esc(j.after ? j.after.state : "?")}</b> · module <span class="mono">${esc(String(j.module).slice(0, 12))}…</span> (verified build)${j.ms ? ` · ${Math.round(j.ms / 1000)} s` : ""}</li>`); show();
       if (j.signal_purchase) {
         const sp = j.signal_purchase, sig = sp.signal || {};
         if (j.delivered) {
           const anchor = sp.anchor_tx ? ` · ${txa(`https://ccdexplorer.io/testnet/transaction/${sp.anchor_tx}`, "committed on-chain before sale")}` : "";
           banner = `<p class="summary ok">✅ The escrow paid #1313's registered wallet, after refusing ${(j.refusals || []).filter((f) => f.refused).length} invalid agents, and you got the call: <b>${esc(sig.asset || "BTC")} ${esc(sig.regime || sig.signal || "")}</b>${sig.as_of ? ` (as of ${esc(sig.as_of)})` : ""}.</p>`;
-          lines.push(`<li class="ok">✅ 4 · Delivered: <b>${esc(sig.asset || "BTC")} ${esc(sig.regime || sig.signal || "")}</b> <span class="muted">— handed over only after the seller read escrow ${esc(j.escrow_id)} back: Released, to the wallet the registry named</span>${anchor}</li>`);
+          lines.push(`<li class="ok">✅ 5 · Delivered: <b>${esc(sig.asset || "BTC")} ${esc(sig.regime || sig.signal || "")}</b> <span class="muted">— handed over only after the seller read escrow ${esc(j.escrow_id)} back: Released, to the wallet the registry named</span>${anchor}</li>`);
         } else lines.push(step(false, "The signal was not collected yet", `${sp.error || sp.status}: ${sp.message || sp.detail || ""}`));
         show();
       }
@@ -456,7 +464,7 @@
   };
   escrowStatus();
 
-  // "Check another team's seller": GET /guard/check/:id runs the guard on the server against a fixed list of sellers, no payment
+  // Try 4, the free check: GET /guard/check/:id runs the guard on the server against a fixed list of sellers, no payment
   async function guardPresets() {
     try {
       const list = await get("/guard/presets");
@@ -467,11 +475,12 @@
         try {
           const j = await get(`/guard/check/${encodeURIComponent(b.dataset.id)}`);
           if (j.error) { $("guardOut").innerHTML = `<p class="bad">${esc(j.message || j.error)}</p>`; return; }
+          const passed = j.checks.filter((c) => c.ok).length;
           $("guardOut").innerHTML =
-            `<p class="small muted">${j.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${esc(j.name)} · ${esc(j.who)} · asks for ${esc(j.asks.asset === "CCD" ? `${Number(j.asks.amount) / 1e6} CCD` : `${j.asks.amount} ${j.asks.asset} (smallest unit)`)} to <span class="mono">${esc(String(j.asks.payTo).slice(0, 14))}…</span> · checked ${esc(j.checked_at)}</p>` +
-            `<ul class="checks">${j.checks.map((c) => step(c.ok, c.name, c.detail)).join("")}</ul>` +
-            `<p class="verdict ${j.ok ? "ok" : "bad"}">${j.ok ? "Would pay: every check passes." : failedLine(j.checks, j.summary)}</p>` +
+            `<p class="summary ${j.ok ? "ok" : "bad"}">${j.ok ? "✅ Would pay: every check passes." : "🛑 " + failedLine(j.checks, j.summary)}</p>` +
             (j.ok ? "" : `<p class="small muted">A refusal is not a claim of fraud: it means a paying agent could not confirm this payment on Concordium, and says which check to fix.</p>`) +
+            `<p class="small muted">${j.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${esc(j.name)} · ${esc(j.who)} · asks for ${fmtAsk(j.asks)} to <span class="mono">${esc(String(j.asks.payTo).slice(0, 14))}…</span> · checked ${esc(j.checked_at)}</p>` +
+            `<details><summary class="small muted">The ${j.checks.length} checks (${passed} passed${j.ok ? "" : `, ${j.checks.length - passed} failed`})</summary><ul class="checks">${j.checks.map((c) => step(c.ok, c.name, c.detail)).join("")}</ul></details>` +
             (j.network === "mainnet" && String(j.asks.network || "").startsWith("eip155:")
               ? `<p class="small muted">This seller is paid on Base (${esc(j.asks.network)}${j.asks.asset && /^0x833589/i.test(j.asks.asset) ? `, ${Number(j.asks.amount) / 1e6} USDC` : ""}). A Base address cannot be an <span class="mono">agentWallet</span>, so the last check is that this key is bound to the agent's owner in CIS-8. Mainnet registries read: <a href="https://ccdexplorer.io/mainnet/contract/10082/0" target="_blank" rel="noopener">Agent Registry &lt;10082,0&gt;</a> · <a href="https://ccdexplorer.io/mainnet/contract/10081/0" target="_blank" rel="noopener">CIS-8 &lt;10081,0&gt;</a>.</p>`
               : "");
@@ -500,14 +509,14 @@
   // The demo cards appear once their status loads; a link with #paidCheck etc. may have arrived before, so scroll again
   setTimeout(() => { const t = location.hash && document.getElementById(location.hash.slice(1)); if (t && !t.hidden) t.scrollIntoView({ block: "start" }); }, 1500);
 
-  // The record's latest published score (the scoring workflow runs about every 6 hours), read through this server
+  // The record's latest published score (the scoring workflow is scheduled every 6 hours; GitHub skips many scheduled runs, so a watchdog starts it before the report expires), read through this server
   (async () => {
     try {
       const r = await get("/score/latest");
       const p = r.performance || {}, g = r.integrity || {};
       const pct = (x) => (x * 100).toFixed(4).replace(/\.?0+$/, "").replace("-", "−") + "%";
       const sw = Object.values(p.label_switches || {}).reduce((a, b) => a + b, 0);
-      $("scoreText").innerHTML = `as of ${esc(String(r.run_at).replace("T", " ").slice(0, 16))} UTC, integrity ${g.commit.numerator}/${g.commit.denominator} commits and ${g.reveal.numerator}/${g.reveal.denominator} reveals, ${g.failures && g.failures.length ? g.failures.length + " failures" : "no failures"}; ${p.scored_days} scored days, ${p.risk_off_calls} of ${p.scored_days * 2} calls <code>RISK_OFF</code>${sw ? `, ${sw} label switches` : " (the labels have never switched)"}, so ${pct(p.mean_7d_return_signal)} against ${pct(p.mean_7d_return_always_on)} for always holding.`;
+      $("scoreText").innerHTML = `as of ${esc(String(r.run_at).replace("T", " ").slice(0, 16))} UTC, integrity ${g.commit.numerator}/${g.commit.denominator} commits and ${g.reveal.numerator}/${g.reveal.denominator} v2 reveals due so far, ${g.failures && g.failures.length ? g.failures.length + " failures" : "no failures"}; ${p.scored_days} scored days, ${p.risk_off_calls} of ${p.scored_days * 2} calls <code>RISK_OFF</code>${sw ? `, ${sw} label switches` : " (the labels have never switched)"}, so ${pct(p.mean_7d_return_signal)} against ${pct(p.mean_7d_return_always_on)} for always holding.`;
     } catch (e) { /* the text above stays */ }
   })();
 
@@ -518,8 +527,8 @@
     const network = $("pcNet").value;
     const out = $("pcOut");
     if (!/^https:\/\//.test(url)) { out.innerHTML = '<p class="bad">Paste an https URL.</p>'; return; }
-    busy($("pcGo"), true);
-    out.scrollIntoView({ behavior: "smooth", block: "start" });
+    busy($("pcGo"), true, "Running… (about 45 s)");
+    document.querySelector(".pcrow").scrollIntoView({ behavior: "smooth", block: "start" });
     const stopTicker = ticker(out, [
       [0, "Agent #1478 asks this site for GET /check and gets HTTP 402"],
       [3, "Checking this site on Concordium before signing: Agent Registry, badge, Agent Card hash, payTo"],

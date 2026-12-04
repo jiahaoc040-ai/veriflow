@@ -3,13 +3,16 @@ name: keepalive
 # Render's free instance sleeps after 15 idle minutes. GitHub runs short schedules late or not at all (about once a
 # day in practice), so each run stays up for ~5.5 hours and requests /health every 9 minutes. Runs start every
 # 2 hours; a new run replaces the one before it, so a late or skipped start does not leave a gap.
+# The same loop is the score report's watchdog: GitHub also skips most runs of score-v2's 6-hourly schedule, so when the
+# published report has under 3 hours of validity left, this starts score-v2 once (workflow_dispatch).
 # Public repository: Actions minutes are free.
 on:
   schedule:
     - cron: "13 */2 * * *"
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: write   # only to start score-v2 (gh workflow run)
 
 concurrency:
   group: keepalive
@@ -20,9 +23,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
-      - name: Request /health every 9 minutes
+      - name: Request /health every 9 minutes; restart the score report before it expires
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          started=""
           for i in $(seq 1 36); do
+            if [ -z "$started" ]; then
+              vu=$(curl -sS --max-time 30 "https://raw.githubusercontent.com/$GH_REPO/score-reports/score-v2/latest.json" | jq -r '.valid_until // empty' 2>/dev/null || true)
+              if [ -n "$vu" ] && [ "$(date -u -d "$vu" +%s 2>/dev/null || echo 0)" -lt "$(( $(date +%s) + 10800 ))" ]; then
+                gh workflow run score-v2.yml --ref main && started=1 && echo "$(date -u +%H:%M) score report valid until $vu: started score-v2"
+              fi
+            fi
             curl -sS --max-time 90 https://veriflow-yrhp.onrender.com/health -o /dev/null -w "$(date -u +%H:%M) HTTP %{http_code} in %{time_total}s\n" || echo "$(date -u +%H:%M) request failed"
             sleep 540
           done
