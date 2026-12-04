@@ -13,6 +13,18 @@
 
 **Ways in, none needing a wallet:** npm (`concordium-x402-guard`, `concordium-x402-seller`), a GitHub Action on the [Marketplace](https://github.com/marketplace/actions/concordium-x402-seller-check) (check a seller in CI, testnet or mainnet; source in [`packages/guard-action`](packages/guard-action)), and the hosted MCP endpoint `https://veriflow-yrhp.onrender.com/mcp` with `check_seller`, listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.jiahaoc040-ai/veriflow) as `io.github.jiahaoc040-ai/veriflow`. **No wallet needed:** the [live site](https://veriflow-yrhp.onrender.com) runs a purchase and an escrow payment in one click each, and `npx concordium-x402-guard check <seller-url>` runs the buyer's checks against any x402 seller.
 
+The GitHub Action, in any repository ([its README](https://github.com/jiahaoc040-ai/concordium-x402-seller-check)):
+
+```yaml
+# .github/workflows/check.yml: on: { schedule: [{ cron: "30 1 * * *" }], workflow_dispatch: {} }
+- uses: jiahaoc040-ai/concordium-x402-seller-check@v1.0.0
+  with:
+    url: https://x402-doctor.fizzl.eu/api/v1/preflight   # the seller's paid route (answers HTTP 402)
+    network: mainnet                                     # default testnet
+    pay-network: eip155:8453                             # only when the seller is paid on Base
+    fail-on-refusal: "false"                             # report only; default fails the job on a refusal
+```
+
 The reference seller sells a deliberately simple public rule: a BTC or ETH `RISK_ON` / `RISK_OFF` call from Binance's 30-day momentum, for 1 testnet CCD, 1 `EUDemo` (Concordium's allow-listed test euro, a Protocol-Level Token, [paid here](https://ccdexplorer.io/testnet/transaction/2faa32b102cb68365f64feef63245f2ef625aeb4a94a7018855ad5aee93866ab)), 1 `hh-VFUSD` (our own PLT test dollar) or 0.01 USDC on Base, over x402. The product is the checks around it.
 
 ```ts
