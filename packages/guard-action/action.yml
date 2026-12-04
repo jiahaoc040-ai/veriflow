@@ -42,7 +42,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v5
       with:
         node-version: "22"
     - id: check
@@ -72,9 +72,21 @@ runs:
           const v = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/guard.json", "utf8"));
           const out = process.env.GITHUB_OUTPUT, sum = process.env.GITHUB_STEP_SUMMARY;
           const one = (s) => String(s ?? "").replace(/[\r\n]+/g, " ");
+          // Long addresses and hashes: first 8 and last 4 characters
+          const short = (s) => one(s).replace(/\b(0x)?[0-9A-Za-z]{30,}\b/g, (m) => m.slice(0, 8) + "…" + m.slice(-4)).replace(/\|/g, "/");
           fs.appendFileSync(out, `ok=${v.ok}\nagent=${one(v.tokenId)}\nsummary=${one(v.summary)}\n`);
-          const rows = v.checks.map((c, i) => `| ${i + 1} | ${c.ok ? "✅" : "❌"} | ${one(c.name).replace(/\|/g, "/")} | ${one(c.detail).replace(/\|/g, "/").slice(0, 200)} |`);
-          fs.appendFileSync(sum, [`### ${v.ok ? "✅" : "⛔"} ${one(v.summary)}`, "", `Seller: ${one(v.origin)} · Concordium ${process.env.G_NETWORK} · nothing was paid`, "", "| # | | check | detail |", "|---|---|---|---|", ...rows, ""].join("\n"));
+          // A passing delivery-record check with no history yet: information, not approval or failure
+          const info = (c) => c.ok && /delivery record/i.test(c.name) && /unproven|not proven|neutral|no record/i.test(String(c.detail));
+          const failed = v.checks.filter((c) => !c.ok);
+          let host = one(v.origin); try { host = new URL(v.origin).host; } catch {}
+          const head = v.ok
+            ? `### ✅ Safe to pay ${host}`
+            : `### ⛔ Do not pay ${host}`;
+          const why = v.ok
+            ? `It is agent #${one(v.tokenId)}, Active in the Agent Registry on Concordium ${process.env.G_NETWORK} with an identity-verified owner, and it asks to be paid at ${(v.checks.find((c) => /CIS-8/.test(c.name)) ? "a key bound to that owner on-chain" : "the on-chain wallet of that agent")}.`
+            : `Failed: ${failed.map((c) => `**${one(c.name)}**`).join(", ")}. A refusal is not a claim of fraud: it means this payment could not be confirmed on Concordium.`;
+          const rows = v.checks.map((c, i) => `| ${i + 1} | ${info(c) ? "ℹ️" : c.ok ? "✅" : "❌"} | ${one(c.name).replace(/\|/g, "/")}${info(c) ? " (no history yet; does not affect the verdict)" : ""} | ${short(c.detail).slice(0, 140)} |`);
+          fs.appendFileSync(sum, [head, "", why, "", `Seller URL: ${one(v.origin)} · nothing was paid`, "", "<details><summary>Every check</summary>", "", "| # | | check | detail |", "|---|---|---|---|", ...rows, "", "</details>", ""].join("\n"));
         '
         if [ $code -ne 0 ] && [ "$G_FAIL" = "true" ]; then echo "::error::the guard would refuse to pay this seller"; exit 1; fi
         exit 0
