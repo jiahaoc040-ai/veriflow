@@ -190,7 +190,8 @@
     <div id="guardOut"></div>
   </div>
 
-  <h3 class="section-title">The seller's record</h3>
+  <h3 class="section-title">Our own reference seller's record</h3>
+  <p class="small muted">Everything above checks <em>other</em> sellers. Below is VeriFlow's own seller (agent #1313), the one Try 2 and Try 3 buy from: it sells a daily BTC/ETH call as a worked example, so that every step (check, pay, escrow, deliver, prove nothing was changed) runs end to end. The call itself has shown no edge.</p>
   <div class="grid">
     <div class="card metric"><div class="n" id="issued">–</div><div class="l">calls committed on-chain (contracts v1 and v2)</div></div>
     <div class="card metric"><div class="n" id="scored">–</div><div class="l" id="scoredLabel">first reveal</div></div>
@@ -637,7 +638,7 @@
       const r = await fetch("/demo/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, network }) }).finally(stopTicker);
       const j = await readJson(r);
       if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
-      const ours = j.seller_check ? `<details><summary class="small muted">Before paying, our buyer checked this site (agent #${esc(j.seller_check.agent || "1313")}): ${j.seller_check.ok ? "passed" : "failed"}</summary><ul class="checks">${j.seller_check.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, c.name, c.detail)).join("")}</ul></details>` : "";
+      const ours = j.seller_check ? `<details><summary class="small muted">Before paying for the check, our buyer also checked the seller of the check itself, this site (VeriFlow, agent #${esc(j.seller_check.agent || "1313")}): ${j.seller_check.ok ? "passed" : "failed"}</summary><ul class="checks">${j.seller_check.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, c.name, c.detail)).join("")}</ul></details>` : "";
       if (j.refused || !j.verdict) {
         out.innerHTML = ours + `<p class="bad">${j.refused ? "Our buyer refused to pay this site: nothing was signed or paid." : (transientMsg(j.error) ? esc(transientMsg(j.error)) : `The check could not be completed, so nothing was paid: ${esc(j.message || j.error || ("HTTP " + j.status))}`)}</p>`;
         return;
