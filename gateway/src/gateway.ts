@@ -43,7 +43,7 @@ import { demoBuyRouter, demoDisabledRouter, postgresCounter } from "./demo-buy.j
 import { escrowChain, escrowDemoDisabledRouter, escrowDemoRouter } from "./demo-escrow.js";
 import { EXPECTED_MODULE as ESCROW_MODULE, encodePay, escrowEnergyFor, escrowIdOf, escrowRead, escrowSchemaBase64, escrowU64, type EscrowRecord } from "./escrow.js";
 import { escrowSale } from "./escrow-sale.js";
-import { guardPresetRouter } from "./guard-presets.js";
+import { guardPresetRouter, presets as guardPresets } from "./guard-presets.js";
 import { checkSellerAt as pkgCheckSellerAt, concordiumGuardDeps as pkgGuardDeps, NETWORKS as PKG_NETWORKS } from "concordium-x402-guard";
 import { guardDeps } from "./guard-deps.js";
 import { paidOnChain, paidOnEvm } from "./settle-recovery.js";
@@ -607,7 +607,8 @@ app.get("/commitments/:c", (req, res) => forward(`/commitments/${encodeURICompon
 app.get("/onchain/:tx", limitRead, async (req, res) => {
   if (!/^[0-9a-f]{64}$/.test(String(req.params.tx))) return res.status(400).json({ error: "malformed tx hash" });
   try {
-    res.json(await anchorer.read(String(req.params.tx)));
+    const tx = String(req.params.tx);
+    res.json(await anchorer.read(tx).catch(async () => { await new Promise((r) => setTimeout(r, 700)); return anchorer.read(tx); }));
   } catch (e) {
     console.error("onchain read:", e);
     res.status(502).json({ error: "node_unreachable" });
@@ -1010,14 +1011,16 @@ app.get("/guard/check-url", async (req, res) => {
   const url = String(req.query.url ?? "").trim();
   const network = req.query.network === "mainnet" ? "mainnet" : "testnet";
   if (!/^https:\/\//i.test(url) || url.length > 500) return res.status(400).json({ error: "bad_url", message: "Paste the seller's paid https URL (the one that answers HTTP 402)." });
+  const same = guardPresets(PUBLIC_URL).find((p) => p.url === url && (p.mainnet ? "mainnet" : "testnet") === network);
+  const preset = same ? { id: same.id, name: same.name, issue: same.issue ?? null } : null;
   try {
     const v = (await hostedSellerCheck(url, { method: "GET" }, network, undefined, clientKey(visitorIp(req)) ?? "anon")) as { would_pay: boolean; summary: string; asks: unknown; checks: unknown[] };
-    res.json({ ok: v.would_pay, name: new URL(url).host, who: "the URL you pasted", url, network, checked_at: new Date().toISOString(), asks: v.asks, checks: v.checks, summary: v.summary, paid: false });
+    res.json({ ok: v.would_pay, name: new URL(url).host, who: "the URL you pasted", url, network, preset, issue: preset?.issue ?? null, checked_at: new Date().toISOString(), asks: v.asks, checks: v.checks, summary: v.summary, paid: false });
   } catch (e) {
     const msg = scrubDetail(e instanceof Error ? e.message : String(e));
     const m = /^unreadable PAYMENT-REQUIRED header from \S+: (.*)$/.exec(msg) ?? null;
     const no = /^expected HTTP 402 with a PAYMENT-REQUIRED header from .* got HTTP (\d+)/.exec(msg);
-    if (m || no) return res.json({ ok: false, name: new URL(url).host, who: "the URL you pasted", url, network, checked_at: new Date().toISOString(), asks: null, paid: false,
+    if (m || no) return res.json({ ok: false, name: new URL(url).host, who: "the URL you pasted", url, network, preset, issue: preset?.issue ?? null, checked_at: new Date().toISOString(), asks: null, paid: false,
       checks: [{ name: "answers HTTP 402 with an x402 v2 PAYMENT-REQUIRED header", ok: false, detail: m ? `HTTP 402, but the PAYMENT-REQUIRED header is ${m[1]}` : no![1] === "402" ? "HTTP 402, but no PAYMENT-REQUIRED header" : `HTTP ${no![1]} for a GET, not 402 (this field sends GET only)` }] });
     res.status(400).json({ error: "check_failed", message: msg });
   }

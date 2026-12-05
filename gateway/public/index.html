@@ -449,7 +449,14 @@
       lines.push(`<li class="ok">✅ Paid 1 testnet CCD: <a class="mono" href="${esc(j.payment_tx)}" target="_blank" rel="noopener">payment transaction</a></li>`); show(); await sleep(350);
       lines.push(j.canonical ? `<li class="ok">✅ Received the call: <span class="mono">${esc(j.canonical)}</span></li>` : `<li class="muted">The call's text is not shown in a replay (it stays paid until its reveal); its commitment is <span class="mono">${esc(String(j.commitment).slice(0, 16))}…</span></li>`); show(); await sleep(350);
       lines.push(`<li class="muted">Now your browser checks it: SHA-256 of the call, the commit transaction on Concordium, and when it was committed…</li>`); show();
-      const onchain = await get(`/onchain/${j.anchor_tx}`);
+      let onchain = null;
+      for (let i = 0; i < 3 && !onchain; i++) { try { onchain = await get(`/onchain/${j.anchor_tx}`); } catch (e) { await sleep(1500 * (i + 1)); } }
+      if (!onchain) {
+        // The purchase is done and paid; only the browser's own re-read of the commitment did not get through a node
+        out.innerHTML = `<p class="summary ok">✅ Bought: the seller passed every check before we signed, we paid 1 testnet CCD (${txa(j.payment_tx, "payment")}).${gotLine(j.canonical)}</p><p class="small muted">Your browser could not reach a Concordium node just now to re-check the commitment itself; open the <a href="${esc(j.commit_tx_url)}" target="_blank" rel="noopener">commit transaction</a>, or press Verify on that day's row below in a minute.</p><details><summary class="small muted">Every step</summary><ul class="checks">${lines.join("")}</ul></details>`;
+        if (j.left_today !== null && j.left_today !== undefined) syncLeft(j.left_today);
+        return;
+      }
       const browserChecks = await check(j.commitment, onchain, j.canonical);
       const allOk = browserChecks.every((c) => c.ok);
       const head = allOk && j.replay
@@ -492,7 +499,10 @@
       [17, "Collecting the signal: the seller reads the escrow back from the contract before handing it over"],
     ]);
     try {
-      const r = await fetch("/demo/escrow", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).finally(stopTicker);
+      let r = await fetch("/demo/escrow", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      // A testnet node that did not answer in time: try once more by itself before asking the visitor
+      if (r.status === 502) { await sleep(3000); r = await fetch("/demo/escrow", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); }
+      stopTicker();
       const j = await readJson(r);
       if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       const lines = [];
@@ -553,6 +563,9 @@
           $("guardButtons").querySelectorAll("button").forEach((x) => (x.disabled = false));
         }
       }));
+      // A shared link (?check=<url>&net=<network>) reruns that free check on load
+      const qs = new URLSearchParams(location.search);
+      if (qs.get("check")) { $("guardUrl").value = qs.get("check"); if (qs.get("net") === "mainnet") $("guardNet").value = "mainnet"; setTimeout(() => $("guardUrlForm").requestSubmit(), 300); }
       $("guardUrlForm").onsubmit = async (ev) => {
         ev.preventDefault();
         $("guardUrlGo").disabled = true;
@@ -569,6 +582,8 @@
           $("guardOut").innerHTML =
             `<p class="summary ${j.ok ? "ok" : "bad"}">${j.ok ? "✅ Would pay: every check passes." : "🛑 " + failedLine(j.checks, j.summary)}</p>` +
             (j.ok ? "" : `<p class="small muted">A refusal is not a claim of fraud: it means a paying agent could not confirm this payment on Concordium, and says which check to fix.</p>`) +
+            (j.issue ? `<p class="small">We told this team, with the fix: <a href="${esc(j.issue)}" target="_blank" rel="noopener">${esc(j.issue.replace("https://github.com/", ""))}</a></p>` : "") +
+            (j.who === "the URL you pasted" ? `<p class="small muted">${j.preset ? `Same seller as the “${esc(j.preset.name)}” button above.` : "Not one of the buttons above: your own URL, checked live."} Free, up to 6 checks a minute per visitor. <a href="?check=${encodeURIComponent(j.url)}&amp;net=${esc(j.network)}#guardCard">Link to rerun this check</a></p>` : "") +
             `<p class="small muted">${j.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${esc(j.name)} · ${esc(j.who)} ${j.asks && j.asks.payTo ? ` · asks for ${fmtAsk(j.asks)} to <span class="mono">${esc(String(j.asks.payTo).slice(0, 14))}…</span>` : ""} · checked ${esc(j.checked_at)}</p>` +
             `<details><summary class="small muted">The ${j.checks.length} checks (${passed} passed${j.ok ? "" : `, ${j.checks.length - passed} failed`})</summary><ul class="checks">${j.checks.map((c) => step(c.ok, c.name, c.detail)).join("")}</ul></details>` +
             (j.network === "mainnet" && j.asks && String(j.asks.network || "").startsWith("eip155:")

@@ -7,7 +7,7 @@ import express from "express";
 import { checkSellerAt, summarize, type GuardDeps, type GuardVerdict } from "./guard.js";
 import { scrubDetail } from "./security.js";
 
-export type Preset = { id: string; name: string; who: string; url: string; init: RequestInit; mainnet?: true; payNetwork?: string };
+export type Preset = { id: string; name: string; who: string; url: string; init: RequestInit; mainnet?: true; payNetwork?: string; issue?: string };
 
 /** A check run on Concordium mainnet with the published npm package (gateway.ts wires it; this file names no mainnet constants) */
 export type MainnetCheck = (url: string, init: RequestInit, payNetwork?: string) => Promise<{ verdict: GuardVerdict; picked: { amount?: string; asset?: string; network: string; payTo: string } }>;
@@ -23,10 +23,10 @@ export function presets(publicUrl: string): Preset[] {
     { id: "mainsmarker", name: "MainsMarker (agent #990)", who: "another team: AI answer review", url: "https://mainsmarker.sites.tab.bot/x402/review", init: { method: "POST", body: QA, headers: { "content-type": "application/json" } } },
     { id: "vet402", name: "vet402 (agent #1268)", who: "another team: delivery records", url: "https://vet402-concordium.fly.dev/judge?badge=4iuMKkWLJSJo2LqKneemPoeNoSeUhTm8RckaXzfZ94De1Bi6Sc", init: { method: "GET" } },
     { id: "oraclescout", name: "Oracle Scout (agent #1253)", who: "another team: market data packs", url: "https://web-gilt-phi-11.vercel.app/api/packs/rehearsal-btc-150k", init: { method: "GET" } },
-    { id: "cleartopay", name: "Clear to Pay", who: "another team: escrow pre-clearance (no Agent Card on its site)", url: "https://cleartopay-concordium.vercel.app/api/preclear?order=2", init: { method: "GET" } },
-    { id: "proxid", name: "ProxID", who: "another team: identity-gated resource", url: "https://proxid-psi.vercel.app/api/v1/payments/protected-resource", init: { method: "GET" } },
-    { id: "kira", name: "Kira Verified", who: "another team: hire an agent", url: "https://kira-verified.aditzgraha.workers.dev/hire", init: { method: "POST", body: "{}", headers: { "content-type": "application/json" } } },
-    { id: "apix", name: "APIX Verifier", who: "another team: verify a GitHub repo (asked about this one)", url: "https://apix-verifier.vercel.app/verify", init: { method: "POST", body: JSON.stringify({ repo: "https://github.com/jiahaoc040-ai/veriflow" }), headers: { "content-type": "application/json" } } },
+    { id: "cleartopay", name: "Clear to Pay", who: "another team: escrow pre-clearance (no Agent Card on its site)", url: "https://cleartopay-concordium.vercel.app/api/preclear?order=2", init: { method: "GET" }, issue: "https://github.com/joezzy-web3/ctp-concordium/issues/47" },
+    { id: "proxid", name: "ProxID", who: "another team: identity-gated resource", url: "https://proxid-psi.vercel.app/api/v1/payments/protected-resource", init: { method: "GET" }, issue: "https://github.com/Ksschkw/ProxID/issues/36" },
+    { id: "kira", name: "Kira Verified", who: "another team: hire an agent", url: "https://kira-verified.aditzgraha.workers.dev/hire", init: { method: "POST", body: "{}", headers: { "content-type": "application/json" } }, issue: "https://github.com/Velt89/kira-verified/issues/1" },
+    { id: "apix", name: "APIX Verifier", who: "another team: verify a GitHub repo (asked about this one)", url: "https://apix-verifier.vercel.app/verify", init: { method: "POST", body: JSON.stringify({ repo: "https://github.com/jiahaoc040-ai/veriflow" }), headers: { "content-type": "application/json" } }, issue: "https://github.com/tdeu/apix-concordium/issues/2" },
     { id: "vet402-s2", name: "vet402 S2", who: "the vet402 team's test seller, on vet402's site", url: "https://vet402-concordium.fly.dev/s2/resource", init: { method: "GET" } },
     { id: "vet402-s3", name: "vet402 S3 (impostor-style: refused)", who: "the vet402 team's seller built to take payment and return nothing", url: "https://vet402-concordium.fly.dev/s3/resource", init: { method: "GET" } },
     { id: "doctor-mainnet", name: "x402 Doctor (agent #5120, mainnet)", who: "another team, on Concordium mainnet: read live from a mainnet node by the published concordium-x402-guard package", url: "https://x402-doctor.fizzl.eu/api/v1/preflight", init: { method: "GET" }, mainnet: true },
@@ -66,7 +66,7 @@ export function guardPresetRouter(o: { publicUrl: string; deps: () => GuardDeps;
           // The seller answered, but not with an x402 v2 payment request: a finding about the seller, not an outage
           const body = no402
             ? {
-                id: p.id, name: p.name, who: p.who, url: p.url, network: p.mainnet ? "mainnet" : "testnet", checked_at: new Date(now()).toISOString(), asks: null, agent: null, ok: false, paid: false,
+                id: p.id, name: p.name, who: p.who, url: p.url, issue: p.issue ?? null, network: p.mainnet ? "mainnet" : "testnet", checked_at: new Date(now()).toISOString(), asks: null, agent: null, ok: false, paid: false,
                 summary: "refused to pay: no x402 v2 payment request",
                 checks: [{ name: "answers HTTP 402 with an x402 v2 PAYMENT-REQUIRED header", ok: false, detail: no402[1] === "unreadable" ? `HTTP 402, but the PAYMENT-REQUIRED header is ${no402[2]} (x402 v2: base64 of {x402Version, accepts:[{scheme, network, amount, asset, payTo, …}]}), so a v2 client cannot read whom to pay` : no402[1] === "402" ? "HTTP 402, but no PAYMENT-REQUIRED header: x402 v2 carries the payment terms there, so a v2 client cannot read whom to pay" : `HTTP ${no402[1]} for this request, not 402` }],
               }
@@ -87,7 +87,7 @@ export function guardPresetRouter(o: { publicUrl: string; deps: () => GuardDeps;
 
 function shape(p: Preset, v: GuardVerdict, picked: { amount?: string; asset?: string; network: string; payTo: string }, at: number) {
   return {
-    id: p.id, name: p.name, who: p.who, url: p.url, network: p.mainnet ? "mainnet" : "testnet", checked_at: new Date(at).toISOString(),
+    id: p.id, name: p.name, who: p.who, url: p.url, issue: p.issue ?? null, network: p.mainnet ? "mainnet" : "testnet", checked_at: new Date(at).toISOString(),
     asks: { amount: picked.amount, asset: picked.asset, network: picked.network, payTo: picked.payTo },
     agent: v.tokenId ?? null, ok: v.ok, summary: scrubDetail(summarize(v)), checks: v.checks.map((c) => ({ ...c, detail: scrubDetail(c.detail) })), paid: false,
   };
