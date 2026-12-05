@@ -36,10 +36,14 @@ export async function checkBuyerAgent(
   if (!/^\d{1,20}$/.test(tokenId)) return { ok: false, code: "bad_id", reason: `${BUYER_AGENT_HEADER} must be a CIS-8004 token id (digits)` };
   if (!payer) return { ok: false, code: "no_payer", reason: "no payer in the payment" };
   let node: AgentOnChain | null;
-  try {
-    node = await readAgent(tokenId);
-  } catch (e) {
-    return { ok: false, code: "node_error", reason: `could not read agent #${tokenId} from a Concordium node: ${e instanceof Error ? e.message : e}` };
+  // A public testnet node drops a read now and then: try three times before refusing (nothing is paid either way)
+  let lastErr: unknown;
+  node = undefined as unknown as AgentOnChain | null;
+  for (let i = 0; i < 3; i++) {
+    try { node = await readAgent(tokenId); lastErr = undefined; break; } catch (e) { lastErr = e; if (i < 2) await new Promise((r) => setTimeout(r, 400 * 3 ** i)); }
+  }
+  if (lastErr !== undefined) {
+    return { ok: false, code: "node_error", reason: `could not read agent #${tokenId} from a Concordium node: ${lastErr instanceof Error ? lastErr.message : lastErr}` };
   }
   if (!node) return { ok: false, code: "not_found", reason: `agent #${tokenId} is not in the Agent Registry` };
   if (node.tokenId !== tokenId) return { ok: false, code: "id_mismatch", reason: `registry returned agent #${node.tokenId} for #${tokenId}` };

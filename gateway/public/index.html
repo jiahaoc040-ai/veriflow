@@ -47,6 +47,7 @@
   .herotop { display:flex; gap:28px; align-items:center; }
   .herotop > div { flex:1 1 auto; }
   .vid { flex:0 0 320px; display:block; color:var(--accent); text-decoration:none; font-size:14px; font-weight:600; }
+  .vid iframe { display:block; width:320px; height:180px; border:0; border-radius:12px; margin-bottom:8px; }
   .vid img { display:block; width:320px; height:auto; border-radius:12px; border:1px solid var(--line); box-shadow:0 12px 30px rgba(0,0,0,.35); margin-bottom:8px; }
   @media (max-width:760px) { .herotop { flex-direction:column; align-items:flex-start; } .vid, .vid img { width:100%; flex-basis:auto; } }
   .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:0 0 14px; }
@@ -370,6 +371,23 @@
     return () => clearInterval(id);
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // The video plays right here, captions on; the link still opens YouTube if the embed cannot load
+  document.querySelector(".vid").addEventListener("click", (ev) => {
+    const a = ev.currentTarget;
+    if (a.querySelector("iframe")) return;
+    ev.preventDefault();
+    const f = document.createElement("iframe");
+    f.src = "https://www.youtube-nocookie.com/embed/YTOxGQa3VK4?autoplay=1&cc_load_policy=1&cc_lang_pref=en&rel=0";
+    f.title = "VeriFlow demo video";
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    a.querySelector("img").replaceWith(f);
+    a.querySelector("span").textContent = "▶ Open on YouTube";
+  });
+  // Refusals that are about a node read, not about the seller or the buyer: say so in plain words
+  const transientMsg = (code) => /node_error|payment_in_flight|node_unconfirmed|buyer_proof_required|http_5\d\d/.test(String(code || ""))
+    ? "A Concordium testnet node did not answer in time (the server already retried once). Nothing was paid and today's count was given back: press the button again."
+    : null;
   // "You got: BTC RISK_OFF (as of …)" from the call's canonical text
   const gotLine = (canonical) => { try { const c = JSON.parse(canonical); return `<br>You got: <b>${esc(c.asset)} ${esc(c.signal)}</b> (as of ${esc(c.as_of)}).`; } catch { return ""; } };
   // What a seller asks for, in plain units where the asset is known
@@ -427,7 +445,7 @@
         show(); await sleep(350);
       }
       if (j.seller_checked_buyer) { lines.push(step(true, `The seller checked us back: agent #${j.seller_checked_buyer.token_id}`, j.seller_checked_buyer.checked)); show(); await sleep(350); }
-      if (j.status !== 200) { lines.push(step(false, `Seller answered HTTP ${j.status}`, j.error)); show(); return; }
+      if (j.status !== 200) { const t = transientMsg(j.error); lines.push(t ? `<li class="muted">⏳ ${esc(t)}</li>` : step(false, `Seller answered HTTP ${j.status}`, j.error)); show(); return; }
       lines.push(`<li class="ok">✅ Paid 1 testnet CCD: <a class="mono" href="${esc(j.payment_tx)}" target="_blank" rel="noopener">payment transaction</a></li>`); show(); await sleep(350);
       lines.push(j.canonical ? `<li class="ok">✅ Received the call: <span class="mono">${esc(j.canonical)}</span></li>` : `<li class="muted">The call's text is not shown in a replay (it stays paid until its reveal); its commitment is <span class="mono">${esc(String(j.commitment).slice(0, 16))}…</span></li>`); show(); await sleep(350);
       lines.push(`<li class="muted">Now your browser checks it: SHA-256 of the call, the commit transaction on Concordium, and when it was committed…</li>`); show();
@@ -606,7 +624,7 @@
       if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       const ours = j.seller_check ? `<details><summary class="small muted">Before paying, our buyer checked this site (agent #${esc(j.seller_check.agent || "1313")}): ${j.seller_check.ok ? "passed" : "failed"}</summary><ul class="checks">${j.seller_check.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, c.name, c.detail)).join("")}</ul></details>` : "";
       if (j.refused || !j.verdict) {
-        out.innerHTML = ours + `<p class="bad">${j.refused ? "Our buyer refused to pay this site: nothing was signed or paid." : `The check could not be completed, so nothing was paid: ${esc(j.message || j.error || ("HTTP " + j.status))}`}</p>`;
+        out.innerHTML = ours + `<p class="bad">${j.refused ? "Our buyer refused to pay this site: nothing was signed or paid." : (transientMsg(j.error) ? esc(transientMsg(j.error)) : `The check could not be completed, so nothing was paid: ${esc(j.message || j.error || ("HTTP " + j.status))}`)}</p>`;
         return;
       }
       const v = j.verdict;

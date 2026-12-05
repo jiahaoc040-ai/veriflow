@@ -35,6 +35,8 @@ export type DailyCounter = {
   /** Count one purchase for this UTC day if fewer than `limit` were counted; false = limit reached */
   reserve(day: string, limit: number): Promise<boolean>;
   used(day: string): Promise<number>;
+  /** Give back one reserved purchase that paid nothing (a refusal or a node error before any payment) */
+  refund?(day: string): Promise<void>;
 };
 
 export function memoryCounter(): DailyCounter {
@@ -49,6 +51,10 @@ export function memoryCounter(): DailyCounter {
     },
     async used(day) {
       return m.get(day) ?? 0;
+    },
+    async refund(day) {
+      const n = m.get(day) ?? 0;
+      if (n > 0) m.set(day, n - 1);
     },
   };
 }
@@ -76,6 +82,9 @@ export function postgresCounter(url: string): DailyCounter {
       const { rows } = await (await db()).query("SELECT n FROM demo_buys WHERE day = $1", [day]);
       return rows[0]?.n ?? 0;
     },
+    async refund(day) {
+      await (await db()).query("UPDATE demo_buys SET n = n - 1 WHERE day = $1 AND n > 0", [day]);
+    },
   };
 }
 
@@ -89,6 +98,15 @@ export function safeErrorCode(body: unknown): string | null {
   const e = body && typeof body === "object" ? (body as { error?: unknown }).error : undefined;
   return typeof e === "string" && /^[a-z0-9_:.-]{1,60}$/i.test(e) ? e : null;
 }
+
+/** A refusal that says nothing about the seller or the buyer, only that a node read or a duplicate hold got in the way: worth one retry */
+export const TRANSIENT = /^(payment_in_flight|node_unconfirmed|buyer_agent_check_failed:node_error|buyer_proof_required|http_5\d\d)$/;
+const retryTransient = async <T extends { status: number; body?: unknown; refused?: boolean }>(run: () => Promise<T>, wait = 1500): Promise<T> => {
+  const first = await run();
+  if (first.status === 200 || first.refused || !TRANSIENT.test(safeErrorCode(first.body) ?? `http_${first.status}`)) return first;
+  await new Promise((r) => setTimeout(r, wait));
+  return run();
+};
 
 export type DemoOptions = {
   makeAgent: () => Agent | Promise<Agent>;
@@ -177,7 +195,10 @@ export function demoBuyRouter(o: DemoOptions) {
       if (!ok) { const rp = await replay("daily_limit", asset); if (rp) return res.json(rp); }
       if (!ok) return res.status(429).json({ error: "daily_limit", message: `The demo buys at most ${daily} calls per UTC day. Try again tomorrow, or buy one yourself (TRY_IT.md, Path B).` });
       agent ??= await o.makeAgent();
-      const b = await agent.buySignal(asset);
+      const a = agent;
+      const b = await retryTransient(() => a.buySignal(asset));
+      // Nothing was paid: give the purchase back to today's budget
+      if (!b.paymentExplorer) await counter.refund?.(today()).catch(() => undefined);
       const body = (b.body && typeof b.body === "object" ? b.body : {}) as { canonical?: string; commitment?: string; anchor_tx?: string; buyer_agent?: { token_id: string; checked: string }; buyer_eligibility?: Record<string, unknown> };
       const out = {
         buyer: { account: agent.address, agent: agent.agentTokenId },
@@ -205,7 +226,7 @@ export function demoBuyRouter(o: DemoOptions) {
     } catch (e) {
       // The real reason goes to the server log only (it can name files or hosts)
       log(`demo: purchase failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
-      res.status(502).json({ error: "demo_failed", message: "The demo purchase failed. Nothing more is shown here; please try again later." });
+      res.status(502).json({ error: "demo_failed", message: "The purchase stopped, most often because a Concordium testnet node did not answer in time. Press the button again." });
     } finally {
       lock.busy = false;
     }
@@ -242,7 +263,10 @@ export function demoBuyRouter(o: DemoOptions) {
       if (!ok) return res.status(429).json({ error: "daily_limit", message: `The demo buys at most ${daily} per UTC day. Use the free check above, or buy one yourself: npm run buyer -- check <URL> (TRY_IT.md).` });
       agent ??= await o.makeAgent();
       if (!agent.buyPath) return res.status(503).json({ error: "demo_disabled", message: "This buyer cannot buy checks." });
-      const b = await agent.buyPath(`/check?url=${encodeURIComponent(url)}${network === "mainnet" ? "&network=mainnet" : ""}`);
+      const bp = agent.buyPath.bind(agent);
+      const b = await retryTransient(() => bp(`/check?url=${encodeURIComponent(url)}${network === "mainnet" ? "&network=mainnet" : ""}`));
+      // Nothing was paid: give the purchase back to today's budget
+      if (b.status !== 200) await counter.refund?.(today()).catch(() => undefined);
       const v = (b.body && typeof b.body === "object" ? b.body : {}) as { would_pay?: boolean; ok?: boolean; agent?: string; summary?: string; network?: string; checks?: { name: string; ok: boolean; detail: string }[]; asks?: Record<string, unknown>; message?: string };
       res.json({
         buyer: { account: agent.address, agent: agent.agentTokenId },
@@ -263,7 +287,7 @@ export function demoBuyRouter(o: DemoOptions) {
       });
     } catch (e) {
       log(`demo check: failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
-      res.status(502).json({ error: "demo_failed", message: "The demo check failed. Nothing more is shown here; please try again later." });
+      res.status(502).json({ error: "demo_failed", message: "The check stopped, most often because a Concordium testnet node did not answer in time. Press the button again." });
     } finally {
       lock.busy = false;
     }

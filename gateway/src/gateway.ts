@@ -170,6 +170,15 @@ resourceServer
     if (key) paymentsInFlight.release(key);
   });
 
+// The proof re-check reads a node; a node that drops a read is asked once more before the buyer is refused
+async function recheckWithRetry(account: string) {
+  try { return await eligibility.recheck(account); } catch (e) {
+    if (!/UNAVAILABLE|DEADLINE|timeout|timed out|ECONN|socket|network|fetch failed|node/i.test(String(e instanceof Error ? e.message : e))) throw e;
+    await new Promise((r) => setTimeout(r, 800));
+    return eligibility.recheck(account);
+  }
+}
+
 async function beforeVerifyChecks(paymentPayload: { payload: unknown }, requirements: Parameters<typeof payerAccount>[1], transportContext: unknown): Promise<{ abort: true; reason: string; message?: string } | undefined> {
     const who = await payerAccount(paymentPayload, requirements);
     if (!who.ok) {
@@ -191,7 +200,7 @@ async function beforeVerifyChecks(paymentPayload: { payload: unknown }, requirem
     // Every payment re-checks the proof (not just whether the database has a record); if the node is unreachable, refuse rather than fall back to the database
     try {
       if (!sender) throw new Error("no payer");
-      const rec = await eligibility.recheck(sender);
+      const rec = await recheckWithRetry(sender);
       if (req?.res) req.res.locals.buyerEligibility = rec;
     } catch (e) {
       console.log(`refused buyer ${sender}: ${e instanceof Error ? e.message : e}`);
@@ -260,7 +269,15 @@ resourceServer
     recordDelivery(transportContext, result.transaction);
   })
   // Read again before settling: if the agent was revoked or its wallet changed between verify and settle (the handler anchors in between), do not take the money
-  .onBeforeSettle(async ({ paymentPayload, requirements, transportContext }) => {
+  .onBeforeSettle(async (ctx) => {
+    // A refusal here answers 402 and settles nothing: free the payment's hold, so the buyer's retry (same nonce) is not "payment_in_flight"
+    const r = await beforeSettleChecks(ctx);
+    const held = r && !isEvmNetwork(ctx.requirements.network) ? paymentKeyOf(ctx.paymentPayload.payload) : undefined;
+    if (held) paymentsInFlight.release(held);
+    return r;
+  });
+
+async function beforeSettleChecks({ paymentPayload, requirements, transportContext }: { paymentPayload: { payload: unknown }; requirements: Parameters<typeof payerAccount>[1] & { network: string }; transportContext?: unknown }): Promise<{ abort: true; reason: string } | undefined> {
     const req = (transportContext as { request?: { adapter?: { req?: express.Request } } } | undefined)?.request?.adapter?.req;
     // EVM: re-read CIS-8 before settling; if the binding was revoked in between, do not take the money
     let account = payerOf(paymentPayload.payload);
@@ -277,7 +294,7 @@ resourceServer
     if (REQUIRE_ELIGIBILITY) {
       try {
         if (!account) throw new Error("no payer");
-        await eligibility.recheck(account);
+        await recheckWithRetry(account);
       } catch (err) {
         console.log(`refused at settlement, buyer ${account}: ${err instanceof Error ? err.message : err}`);
         return { abort: true, reason: "buyer_proof_required" };
@@ -290,7 +307,8 @@ resourceServer
       console.log(`refused at settlement, buyer agent #${named.tokenId}: ${again.ok ? "wallet changed" : again.reason}`);
       return { abort: true, reason: `buyer_agent_check_failed:${again.ok ? "wallet_changed" : again.code}` };
     }
-  });
+    return undefined;
+}
 
 const app = express();
 app.disable("x-powered-by");

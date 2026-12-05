@@ -151,6 +151,8 @@ export function securityHeaders(scriptHashes: string[], walletPaths: string[] = 
     `style-src 'self' ${styleHashes.join(" ")}`.trim(),
     "img-src 'self' data:",
     "connect-src 'self'",
+    // The 72-second demo video plays in the page (privacy-enhanced YouTube embed), nothing else may be framed
+    "frame-src https://www.youtube-nocookie.com",
     "base-uri 'none'",
     "form-action 'self'",
     "object-src 'none'",

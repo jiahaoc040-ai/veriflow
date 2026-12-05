@@ -181,7 +181,7 @@ export function escrowDemoRouter(o: EscrowDemoOptions) {
       res.json(out);
     } catch (e) {
       log(`escrow demo failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
-      res.status(502).json({ error: "demo_failed", message: "The escrow demo failed. Nothing more is shown here; please try again later." });
+      res.status(502).json({ error: "demo_failed", message: "The escrow demo stopped, most often because a Concordium testnet node did not answer in time. If the payment was sent, it is on the contract's page (link above); nothing is lost. Press the button again." });
     } finally {
       o.lock.busy = false;
     }
