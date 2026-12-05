@@ -44,6 +44,15 @@
   .nav a { color:var(--ink); text-decoration:none; opacity:.8; } .nav a:hover { opacity:1; text-decoration:underline; }
   .hero h1 { font-size:clamp(28px,4.4vw,42px); line-height:1.12; letter-spacing:-.02em; margin:0 0 12px; max-width:20ch; }
   .hero .sub { font-size:17px; color:var(--muted); max-width:62ch; margin:0 0 22px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:0 0 14px; }
+  @media (max-width:760px) { .stats { grid-template-columns:1fr; } }
+  .stat { display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; color:inherit; text-decoration:none; }
+  .stat b { display:block; font-size:26px; letter-spacing:-.01em; color:var(--accent); }
+  .stat span { font-size:13px; color:var(--muted); }
+  details.more { margin:0 0 22px; color:var(--muted); }
+  details.more summary { cursor:pointer; }
+  .proof { border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin:10px 0; background:var(--card); }
+  .proof b { color:var(--accent); }
   .pillars { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:0 0 28px; }
   @media (max-width:760px) { .pillars { grid-template-columns:1fr; } }
   .pillar { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
@@ -107,15 +116,22 @@
   </div>
 
   <section class="hero">
-    <h1>Stop AI agents from paying impostors.</h1>
+    <h1>Know who your AI agent pays.</h1>
     <p class="sub">Before an AI agent pays another, VeriFlow checks on Concordium that the seller is the registered agent it claims to be, and that the money goes to that agent's own wallet.</p>
     <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈45 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See an impostor-style seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install.</span></p>
     <p class="small limits"><b>Plainly:</b> our demo buyer pays in <b>testnet</b> CCD · the checks read sellers live on Concordium <b>mainnet</b> too · the sample BTC/ETH call has shown <b>no edge</b> (every call so far is RISK_OFF).</p>
-    <p class="small outside"><b>Is the problem real?</b> On 5 Dec we ran these checks, without paying, on every other hackathon team's live x402 seller we could find: <b>of 8, 4 would be paid and 4 refused</b> (a payTo that is not the agent's wallet, a missing Agent Card, two malformed payment headers). Setup gaps, not fraud; we told each team with the fix. Rerun any of them in Try 4 · <a href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener">the table</a>.</p>
-    <p class="small outside"><b>Used outside this repo, so far:</b> another hackathon team, x402 Doctor, paid our seller through our npm guard (<a href="https://ccdexplorer.io/testnet/transaction/b5900b5944f31e505d4f7a4f3ddaac7b0a7f4761e4f0b3aedef2c52774b2982f" target="_blank" rel="noopener">payment, 29 Nov</a>) and posted its own check of this site, now a PASS (<a href="https://github.com/jiahaoc040-ai/veriflow/issues/21" target="_blank" rel="noopener">issue #21</a>) · a friend of the developer runs our GitHub Action daily in his own repository (<a href="https://github.com/tainanfamilynetflix-bit/x402-seller-watch/actions/runs/46902482279" target="_blank" rel="noopener">first run, 2 Dec</a>: x402 Doctor passes, vet402 S3 refused) · three buyer accounts outside the team. Small, and not demand.</p>
-    <p class="small outside"><b>Run it yourself, no wallet:</b> <code>npx concordium-x402-guard check https://vet402-concordium.fly.dev/s3/resource</code> → refused (payTo is not the agent's wallet) · <code>npx concordium-x402-guard check https://x402-doctor.fizzl.eu/api/v1/preflight --network mainnet --pay-network eip155:8453</code> → passes (another team, Concordium mainnet).</p>
-    <p class="sub small-sub">Any x402 seller can copy another agent's name, card and badge and put its own wallet in <code>payTo</code>. VeriFlow checks every payment against Concordium before the buyer signs: the seller must be an Active agent in the on-chain Agent Registry, owned by an identity-verified person, and the money must go to that agent's own registered wallet. In our read of mainnet on 30 Nov, <b>nearly 1 in 4 Active agents (1,279 of 5,589) could not be paid under this rule</b>, mostly because they never bound a wallet on-chain (1,125): a readiness gap, not a count of impostors (<a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet" target="_blank" rel="noopener">census</a>).</p>
-    <p class="sub small-sub"><b>Why Concordium:</b> every agent owner is a verified identity; a buyer can prove "18+, allowed country" in zero knowledge; and a smart contract can read the Agent Registry inside the payment itself. VeriFlow uses all three. The BTC/ETH call sold here is only a sample product: the checks are the product, shipped as two npm packages (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">buyer guard</a>, <a href="https://www.npmjs.com/package/concordium-x402-seller" target="_blank" rel="noopener">seller checks</a>) and an escrow contract.</p>
+    <div class="stats">
+      <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener"><b>4 of 8</b><span>live x402 sellers from other hackathon teams could not be confirmed on Concordium before payment (5 Dec; setup gaps, not fraud; each team told)</span></a>
+      <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/census/mainnet/README.md" target="_blank" rel="noopener"><b>1,279 of 5,589</b><span>Active agents on Concordium mainnet fail the same checks (30 Nov), most because no wallet is bound</span></a>
+      <a class="stat" href="#paidCheck"><b>Your seller</b><span>Paste any x402 seller's URL in Try 1: our demo agent pays for the check, you get the verdict</span></a>
+    </div>
+    <details class="more small"><summary>Who has used it, how to run it yourself, and the details</summary>
+    <p class="small"><b>Is the problem real?</b> On 5 Dec we ran these checks, without paying, on every other hackathon team's live x402 seller we could find: <b>of 8, 4 would be paid and 4 refused</b> (a payTo that is not the agent's wallet, a missing Agent Card, two malformed payment headers). Setup gaps, not fraud; we told each team with the fix. Rerun any of them in Try 4 · <a href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener">the table</a>.</p>
+    <p class="small"><b>Used outside this repo, so far:</b> another hackathon team, x402 Doctor, paid our seller through our npm guard (<a href="https://ccdexplorer.io/testnet/transaction/b5900b5944f31e505d4f7a4f3ddaac7b0a7f4761e4f0b3aedef2c52774b2982f" target="_blank" rel="noopener">payment, 29 Nov</a>) and posted its own check of this site, now a PASS (<a href="https://github.com/jiahaoc040-ai/veriflow/issues/21" target="_blank" rel="noopener">issue #21</a>) · a friend of the developer runs our GitHub Action daily in his own repository (<a href="https://github.com/tainanfamilynetflix-bit/x402-seller-watch/actions/runs/46902482279" target="_blank" rel="noopener">first run, 2 Dec</a>: x402 Doctor passes, vet402 S3 refused) · three buyer accounts outside the team. Small, and not demand.</p>
+    <p class="small"><b>Run it yourself, no wallet:</b> <code>npx concordium-x402-guard check https://vet402-concordium.fly.dev/s3/resource</code> → refused (payTo is not the agent's wallet) · <code>npx concordium-x402-guard check https://x402-doctor.fizzl.eu/api/v1/preflight --network mainnet --pay-network eip155:8453</code> → passes (another team, Concordium mainnet).</p>
+    <p class="small">Any x402 seller can copy another agent's name, card and badge and put its own wallet in <code>payTo</code>. VeriFlow checks every payment against Concordium before the buyer signs: the seller must be an Active agent in the on-chain Agent Registry, owned by an identity-verified person, and the money must go to that agent's own registered wallet. In our read of mainnet on 30 Nov, <b>nearly 1 in 4 Active agents (1,279 of 5,589) could not be paid under this rule</b>, mostly because they never bound a wallet on-chain (1,125): a readiness gap, not a count of impostors (<a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet" target="_blank" rel="noopener">census</a>).</p>
+    <p class="small"><b>Why Concordium:</b> every agent owner is a verified identity; a buyer can prove "18+, allowed country" in zero knowledge; and a smart contract can read the Agent Registry inside the payment itself. VeriFlow uses all three. The BTC/ETH call sold here is only a sample product: the checks are the product, shipped as two npm packages (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">buyer guard</a>, <a href="https://www.npmjs.com/package/concordium-x402-seller" target="_blank" rel="noopener">seller checks</a>) and an escrow contract.</p>
+    </details>
     <div class="pillars">
       <div class="pillar"><div class="k">Before paying</div><h3>Is this really the seller?</h3><p>Registered and Active in the Agent Registry, Agent Card unchanged, and <code>payTo</code> = the agent's own on-chain wallet. A guard any x402 buyer wraps around its client.</p></div>
       <div class="pillar"><div class="k">Before delivering</div><h3>Is this buyer allowed?</h3><p>A Verify &amp; Access zero-knowledge proof (18+, allowed country) that reveals nothing else, re-checked by the seller at every payment.</p></div>
@@ -457,17 +473,23 @@
       lines.push(`<li class="ok">✅ 3 · At release the contract read the registry again <span class="muted">(the <span class="mono">CIS-8004.agentOf</span> call is in the release transaction's trace on CCDExplorer)</span></li>`); show(); await sleep(400);
       if (!j.ok) { lines.push(step(false, "Release was refused", `${j.release.code} ${j.release.error}`)); show(); return; }
       const t = (j.release.transfers || [])[0];
+      // What the contract itself did on-chain, in two transactions anyone can open
+      const proof = `<div class="proof small"><b>On-chain, decided by the contract, not by our server:</b><br>` +
+        `① ${txa(j.pay.tx, "pay")}: the contract called the Agent Registry <span class="mono">agentOf(1313)</span> → wallet <span class="mono">${esc(acct(j.pay.wallet_at_pay))}</span>, Active → it held 1 CCD and recorded that wallet.<br>` +
+        `② ${txa(j.release.tx, "release")}: it called <span class="mono">agentOf(1313)</span> again → the same wallet → it sent ${t ? Number(t.micro_ccd) / 1e6 : "?"} CCD to <span class="mono">${esc(acct(t && t.to))}</span>${j.paid_recorded_wallet ? " ✅ the recorded wallet" : " ❌ not the recorded wallet"}.<br>` +
+        `Before that it refused ${(j.refusals || []).filter((f) => f.refused).length} invalid agents with contract errors (read-only). Open either transaction on CCDExplorer: the registry call is in its trace.</div>`;
       lines.push(step(j.paid_recorded_wallet, `4 · The contract paid ${t ? Number(t.micro_ccd) / 1e6 : "?"} CCD to ${acct(t && t.to)}${j.paid_recorded_wallet ? ", the wallet it recorded at payment" : ", NOT the recorded wallet"}`)); show();
       lines.push(`<li class="muted">${txa(j.release.tx, "release transaction")} · escrow state now <b>${esc(j.after ? j.after.state : "?")}</b> · module <span class="mono">${esc(String(j.module).slice(0, 12))}…</span> (verified build)${j.ms ? ` · ${Math.round(j.ms / 1000)} s` : ""}</li>`); show();
       if (j.signal_purchase) {
         const sp = j.signal_purchase, sig = sp.signal || {};
         if (j.delivered) {
           const anchor = sp.anchor_tx ? ` · ${txa(`https://ccdexplorer.io/testnet/transaction/${sp.anchor_tx}`, "committed on-chain before sale")}` : "";
-          banner = `<p class="summary ok">✅ The escrow paid #1313's registered wallet, after refusing ${(j.refusals || []).filter((f) => f.refused).length} invalid agents, and you got the call: <b>${esc(sig.asset || "BTC")} ${esc(sig.regime || sig.signal || "")}</b>${sig.as_of ? ` (as of ${esc(sig.as_of)})` : ""}.</p>`;
+          banner = `<p class="summary ok">✅ The escrow paid #1313's registered wallet, after refusing ${(j.refusals || []).filter((f) => f.refused).length} invalid agents, and you got the call: <b>${esc(sig.asset || "BTC")} ${esc(sig.regime || sig.signal || "")}</b>${sig.as_of ? ` (as of ${esc(sig.as_of)})` : ""}.</p>` + proof;
           lines.push(`<li class="ok">✅ 5 · Delivered: <b>${esc(sig.asset || "BTC")} ${esc(sig.regime || sig.signal || "")}</b> <span class="muted">— handed over only after the seller read escrow ${esc(j.escrow_id)} back: Released, to the wallet the registry named</span>${anchor}</li>`);
         } else lines.push(step(false, "The signal was not collected yet", `${sp.error || sp.status}: ${sp.message || sp.detail || ""}`));
         show();
       }
+      if (!banner) { banner = proof; show(); }
       if (j.left_today !== null && j.left_today !== undefined) $("escrowLeft").textContent = `(${j.left_today} escrow demos left today, UTC.)`;
     } catch (e) {
       out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;
