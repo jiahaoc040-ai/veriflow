@@ -100,8 +100,8 @@ export function safeErrorCode(body: unknown): string | null {
 }
 
 /** A refusal that says nothing about the seller or the buyer, only that a node read or a duplicate hold got in the way: worth one retry */
-export const TRANSIENT = /^(payment_in_flight|node_unconfirmed|buyer_agent_check_failed:node_error|buyer_proof_required|http_5\d\d)$/;
-const retryTransient = async <T extends { status: number; body?: unknown; refused?: boolean }>(run: () => Promise<T>, wait = 1500): Promise<T> => {
+export const TRANSIENT = /^(payment_in_flight|node_unconfirmed|buyer_agent_check_failed:node_error|buyer_proof_required|http_402|http_5\d\d)$/;
+const retryTransient = async <T extends { status: number; body?: unknown; refused?: boolean }>(run: () => Promise<T>, wait = 4000): Promise<T> => {
   const first = await run();
   if (first.status === 200 || first.refused || !TRANSIENT.test(safeErrorCode(first.body) ?? `http_${first.status}`)) return first;
   await new Promise((r) => setTimeout(r, wait));

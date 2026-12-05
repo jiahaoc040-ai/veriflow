@@ -126,11 +126,11 @@
     <h1>Know who your AI agent pays.</h1>
     <p class="sub">Before an AI agent pays another, VeriFlow checks on Concordium that the seller is the registered agent it claims to be, and that the money goes to that agent's own wallet.</p>
     </div><a class="vid" href="https://youtu.be/YTOxGQa3VK4" target="_blank" rel="noopener" aria-label="Watch the 72-second demo video"><img src="/video.jpg" alt="Demo video: 4 of 8 live x402 sellers could not be confirmed" width="320" height="180"><span>▶ Watch the 72-second video</span></a></div>
-    <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈45 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See an impostor-style seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install.</span></p>
+    <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (45–90 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See a mismatched seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install.</span></p>
     <p class="small limits"><b>Plainly:</b> our demo buyer pays in <b>testnet</b> CCD · the checks read sellers live on Concordium <b>mainnet</b> too · the sample BTC/ETH call has shown <b>no edge</b> (every call so far is RISK_OFF).</p>
     <div class="stats">
-      <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener"><b>4 of 8</b><span>live x402 sellers from other hackathon teams could not be confirmed on Concordium before payment (5 Dec; setup gaps, not fraud; each team told)</span></a>
-      <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/census/mainnet/README.md" target="_blank" rel="noopener"><b>1,279 of 5,589</b><span>Active agents on Concordium mainnet fail the same checks (30 Nov), most because no wallet is bound</span></a>
+      <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener"><b>4 of 8</b><span>live x402 sellers from other hackathon teams could not be confirmed before payment (5 Dec): 1 asks to be paid at a wallet that is not its agent's, 3 send no Agent Card or payment terms a standard client can read. Setup gaps, not fraud; each team told</span></a>
+      <a class="stat" href="#escrowDemo"><b>Enforced on-chain</b><span>Our escrow contract calls the Agent Registry inside the payment and again at payout, and pays only the wallet the registry names: no server decides (Try 3)</span></a>
       <a class="stat" href="#guardCard"><b>Your seller</b><span>Paste any x402 seller's URL: free in Try 4, or paid and recorded on Concordium in Try 1. No wallet needed</span></a>
     </div>
     <details class="more small"><summary>Who has used it, how to run it yourself, and the details</summary>
@@ -386,7 +386,7 @@
     a.querySelector("span").textContent = "▶ Open on YouTube";
   });
   // Refusals that are about a node read, not about the seller or the buyer: say so in plain words
-  const transientMsg = (code) => /node_error|payment_in_flight|node_unconfirmed|buyer_proof_required|http_5\d\d/.test(String(code || ""))
+  const transientMsg = (code) => /node_error|payment_in_flight|node_unconfirmed|buyer_proof_required|http_402|http_5\d\d/.test(String(code || ""))
     ? "A Concordium testnet node did not answer in time (the server already retried once). Nothing was paid and today's count was given back: press the button again."
     : null;
   // "You got: BTC RISK_OFF (as of …)" from the call's canonical text
@@ -408,6 +408,7 @@
     document.querySelectorAll("#demo button").forEach((x) => (x.disabled = true));
     busy(b, true);
     // One result per asset, so a BTC result stays on screen when ETH is bought next
+    $("demoOut").querySelectorAll(":scope > div").forEach((d) => { if (d.querySelector(".bad") && !d.querySelector(".summary.ok")) d.remove(); });
     let out = document.getElementById("demoOut-" + asset);
     if (!out) { out = document.createElement("div"); out.id = "demoOut-" + asset; $("demoOut").prepend(out); }
     const stopTicker = ticker(out, [
@@ -569,6 +570,7 @@
       if (qs.get("check")) { $("guardUrl").value = qs.get("check"); if (qs.get("net") === "mainnet") $("guardNet").value = "mainnet"; setTimeout(() => $("guardUrlForm").requestSubmit(), 300); }
       $("guardUrlForm").onsubmit = async (ev) => {
         ev.preventDefault();
+        $("guardButtons").querySelectorAll("button").forEach((x) => x.classList.remove("primary"));
         $("guardUrlGo").disabled = true;
         $("guardOut").innerHTML = '<p class="muted">Calling the seller and reading Concordium…</p>';
         try { const r = await fetch(`/guard/check-url?url=${encodeURIComponent($("guardUrl").value)}&network=${$("guardNet").value}`); renderGuard(await readJson(r)); }
@@ -626,7 +628,7 @@
     const network = $("pcNet").value;
     const out = $("pcOut");
     if (!/^https:\/\//.test(url)) { out.innerHTML = '<p class="bad">Paste an https URL.</p>'; return; }
-    busy($("pcGo"), true, "Running… (about 45 s)");
+    busy($("pcGo"), true, "Running… (45–90 s: the payment finalizes on testnet)");
     document.querySelector(".pcrow").scrollIntoView({ behavior: "smooth", block: "start" });
     const stopTicker = ticker(out, [
       [0, "Agent #1478 asks this site for GET /check and gets HTTP 402"],
