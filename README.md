@@ -36,7 +36,7 @@ const { response, verdict } = await guarded.fetch("https://seller.example/x402/t
 
 The package is on npm: <https://www.npmjs.com/package/concordium-x402-guard> (source in [`packages/concordium-x402-guard`](packages/concordium-x402-guard)). Or from a terminal, against any seller: `cd gateway && npm ci && npm run guard -- check <url>` (no wallet), `npm run guard -- buy <url>` (pays only if every check passes).
 
-**Try it in under a minute, no wallet:** open <https://veriflow-yrhp.onrender.com> and press **Try the product: buy a seller check**, then **Buy this check**: our demo buyer pays 1 testnet CCD for a check of another team's seller on mainnet, and your browser matches the verdict to its on-chain record. **Demo video (2:53):** <https://youtu.be/trV6BVBBXDE>
+**Try it in under a minute, no wallet:** open <https://veriflow-yrhp.onrender.com> and press **Try the product: buy a seller check**, then **Buy this check**: our demo buyer pays 1 testnet CCD for a check of another team's seller on mainnet, and your browser matches the verdict to its on-chain record. **Demo video (1:12):** <https://youtu.be/YTOxGQa3VK4>
 
 **Judges:** [JUDGES.md](JUDGES.md) is the one-page summary with every on-chain link. **Start here:** [TRY_IT.md](TRY_IT.md). Path A takes about 10 minutes and needs no wallet: check a call that was really bought, against the chain and Binance. Path B takes about 30 minutes: buy one yourself on testnet.
 

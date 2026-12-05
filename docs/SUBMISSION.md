@@ -44,7 +44,7 @@ https://github.com/jiahaoc040-ai/veriflow
 
 ## 3. Demo video
 
-https://youtu.be/trV6BVBBXDE (2:53)
+https://youtu.be/YTOxGQa3VK4 (1:12)
 
 ## 4. Testnet link
 

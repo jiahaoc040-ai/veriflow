@@ -32,7 +32,7 @@ Our own seller is the reference for the last two: it sells a BTC or ETH call, `R
 
 **First reveals, 2026-11-29 08:31 UTC.** The calls committed on 2026-11-22 for 2026-11-21 are now public on `<13115,0>`, seven days after their commits: BTC `RISK_OFF` (momentum_e6 −260395) [`cc40300d…`](https://ccdexplorer.io/testnet/transaction/cc40300d71c0e889890140a34d3f8936907b0f66afb9482aa18ac5eb32c71be2), ETH `RISK_OFF` (momentum_e6 −294462) [`d23635e7…`](https://ccdexplorer.io/testnet/transaction/d23635e7a633b15c696bee30c08f2aa84eb9ba0e651938c00ac0aa18f1668ddb). Each reveal's text hashes to the commitment made a week earlier, and the contract checked the label against the sign of `momentum_e6`. The first score followed on 2026-11-30 (above).
 
-**Demo video (2:53): <https://youtu.be/trV6BVBBXDE>** · Live on testnet: <https://veriflow-yrhp.onrender.com> · Code (MIT): this repo
+**Demo video (1:12): <https://youtu.be/YTOxGQa3VK4>** · Live on testnet: <https://veriflow-yrhp.onrender.com> · Code (MIT): this repo
 
 ## Check it in 60 seconds
 
