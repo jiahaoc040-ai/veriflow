@@ -27,4 +27,6 @@ We told the teams, with the reason and how to rerun it, on 2026-12-05:
 [Clear to Pay #47](https://github.com/joezzy-web3/ctp-concordium/issues/47) (it passes).
 vet402, MainsMarker and Oracle Scout: no public repository found yet.
 
+**Independent confirmation, 2026-12-05 13:50 UTC.** On ProxID #36, GitHub user `bshelby88`, not on our team and not the ProxID maintainer, checked the live route and [confirmed the diagnosis](https://github.com/Ksschkw/ProxID/issues/36): the `Payment-Required` header is raw JSON rather than base64, and it is a flat object rather than x402 v2's `accepts: [...]` list, so a v2 client reading `accepts[0].payTo` gets nothing even after the base64 fix.
+
 Routes came from each team's source code (file and line in our notes), not guessed. Recourse also has a paid route, but it answers 402 only after a real badge, a bound key and an open pull request, so we could not check it without one.
