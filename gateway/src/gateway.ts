@@ -719,6 +719,8 @@ app.get("/buy.js", limitRead, (_req, res) => res.type("text/javascript").sendFil
 // Public dashboard (the browser recomputes hashes itself, no need to trust this server) and the Agent Card
 const dashboardPage = new URL("../public/index.html", import.meta.url);
 app.get("/", limitRead, (_req, res) => res.sendFile(dashboardPage.pathname, NO_CACHE_FILE));
+const videoThumb = new URL("../public/video.jpg", import.meta.url);
+app.get("/video.jpg", limitRead, (_req, res) => res.type("image/jpeg").sendFile(videoThumb.pathname, NO_CACHE_FILE));
 const agentCard = new URL("../../agent-card.json", import.meta.url);
 app.get("/.well-known/agent-card.json", limitRead, (_req, res) => res.type("application/json").sendFile(agentCard.pathname, NO_CACHE_FILE));
 // The demo buyer agent's Agent Card (its SHA-256 is pinned in CIS-8004, so the content must not change)
@@ -985,6 +987,23 @@ async function hostedSellerCheck(rawUrl: string, init: RequestInit, network: "te
       while (sellerChecks.size > 500) sellerChecks.delete(sellerChecks.keys().next().value as string);
     }
 }
+// Try 4's free field: any public seller URL, the same hosted check as MCP check_seller (free tier limits, public hosts only), no payment
+app.get("/guard/check-url", async (req, res) => {
+  const url = String(req.query.url ?? "").trim();
+  const network = req.query.network === "mainnet" ? "mainnet" : "testnet";
+  if (!/^https:\/\//i.test(url) || url.length > 500) return res.status(400).json({ error: "bad_url", message: "Paste the seller's paid https URL (the one that answers HTTP 402)." });
+  try {
+    const v = (await hostedSellerCheck(url, { method: "GET" }, network, undefined, clientKey(visitorIp(req)) ?? "anon")) as { would_pay: boolean; summary: string; asks: unknown; checks: unknown[] };
+    res.json({ ok: v.would_pay, name: new URL(url).host, who: "the URL you pasted", url, network, checked_at: new Date().toISOString(), asks: v.asks, checks: v.checks, summary: v.summary, paid: false });
+  } catch (e) {
+    const msg = scrubDetail(e instanceof Error ? e.message : String(e));
+    const m = /^unreadable PAYMENT-REQUIRED header from \S+: (.*)$/.exec(msg) ?? null;
+    const no = /^expected HTTP 402 with a PAYMENT-REQUIRED header from .* got HTTP (\d+)/.exec(msg);
+    if (m || no) return res.json({ ok: false, name: new URL(url).host, who: "the URL you pasted", url, network, checked_at: new Date().toISOString(), asks: null, paid: false,
+      checks: [{ name: "answers HTTP 402 with an x402 v2 PAYMENT-REQUIRED header", ok: false, detail: m ? `HTTP 402, but the PAYMENT-REQUIRED header is ${m[1]}` : no![1] === "402" ? "HTTP 402, but no PAYMENT-REQUIRED header" : `HTTP ${no![1]} for a GET, not 402 (this field sends GET only)` }] });
+    res.status(400).json({ error: "check_failed", message: msg });
+  }
+});
 mountRemoteMcp(app, {
   selfUrl: SELF_URL,
   publicUrl: PUBLIC_URL,

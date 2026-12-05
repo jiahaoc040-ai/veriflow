@@ -122,6 +122,9 @@ export function demoBuyRouter(o: DemoOptions) {
   // Kept per asset, and replayed without the call's text (canonical): that stays paid content until its reveal; the commitment
   // and every on-chain link remain. left_today is current, and the old run's duration is dropped
   const lastRun = new Map<string, { at: string; body: Record<string, unknown> }>();
+  // Each visitor's own latest run, full body included, for five minutes: if the browser's connection drops while the server
+  // finishes the purchase, the page fetches the result it paid for instead of showing a network error
+  const mine = new Map<string, { atMs: number; body: Record<string, unknown> }>();
   const replay = async (reason: string, asset: string) => {
     const l = lastRun.get(asset);
     if (!l) return undefined;
@@ -144,6 +147,15 @@ export function demoBuyRouter(o: DemoOptions) {
   const left = async () => Math.max(0, daily - (await counter.used(today()).catch(() => daily)));
 
   r.get("/demo/status", async (_req, res) => res.json({ enabled: true, left_today: await left(), daily_limit: daily, busy: lock.busy }));
+
+  r.get("/demo/last", (req, res) => {
+    const asset = String(req.query.asset ?? "").toUpperCase();
+    const since = Number(req.query.since ?? 0);
+    const key = (o.ipOf ?? ((q) => q.ip ?? "unknown"))(req);
+    const m = mine.get(`${key}|${asset}`);
+    if (m && m.atMs >= since && now() - m.atMs <= 5 * 60_000) return res.json(m.body);
+    res.status(404).json({ error: "not_yet", busy: lock.busy });
+  });
 
   r.post("/demo/buy", async (req, res) => {
     // Only the page itself may press the button: a JSON body (a plain cross-site form cannot send one) and no cross-site fetch
@@ -187,6 +199,8 @@ export function demoBuyRouter(o: DemoOptions) {
         left_today: await left(),
       };
       if (b.status === 200 && out.payment_tx) lastRun.set(asset, { at: new Date(now()).toISOString(), body: out });
+      mine.set(`${key}|${asset}`, { atMs: now(), body: out });
+      for (const [k, v] of mine) if (now() - v.atMs > 5 * 60_000) mine.delete(k);
       res.json(out);
     } catch (e) {
       // The real reason goes to the server log only (it can name files or hosts)

@@ -41,6 +41,14 @@ test("only the fixed list can be checked; results are cached; a seller error is 
   assert.equal(k.ok, false);
   assert.equal(k.asks, null);
   assert.match(k.checks[0].detail, /no PAYMENT-REQUIRED header/);
+  // A header that is raw JSON and flat (ProxID's shape): the reason names both defects
+  const deps3 = (): GuardDeps => ({ ...deps(), fetch: (async () => new Response("{}", { status: 402, headers: { "payment-required": JSON.stringify({ x402Version: 2, scheme: "exact", network: "ccd:4221332d34e1694168c2a0c0b3fd0f27", payTo: "4nk2" }) } })) as typeof fetch });
+  const app3 = express(); app3.use(guardPresetRouter({ publicUrl: "https://me.test", deps: deps3, now: () => t, log: () => {} }));
+  const h3 = app3.listen(0); const u3 = `http://127.0.0.1:${(h3.address() as { port: number }).port}`;
+  const px = await (await fetch(`${u3}/guard/check/proxid`)).json();
+  h3.close();
+  assert.equal(px.ok, false);
+  assert.match(px.checks[0].detail, /raw JSON instead of base64, and flat: .*accepts\[\]/);
   s.close();
 });
 

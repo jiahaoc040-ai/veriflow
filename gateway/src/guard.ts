@@ -218,7 +218,12 @@ export async function checkSellerAt(
   const header = res.headers.get("PAYMENT-REQUIRED");
   if (res.status !== 402 || !header) throw new Error(`expected HTTP 402 with a PAYMENT-REQUIRED header from ${url}, got HTTP ${res.status}`);
   let pr: ReturnType<typeof decodePaymentRequiredHeader>;
-  try { pr = decodePaymentRequiredHeader(header); } catch { throw new Error(`unreadable PAYMENT-REQUIRED header from ${url}`); }
+  try { pr = decodePaymentRequiredHeader(header); } catch {
+    // Say what is wrong, so the seller knows what to fix: raw JSON instead of base64, and/or no accepts[] list
+    let why = "not base64-encoded JSON";
+    try { const raw = JSON.parse(header) as Record<string, unknown>; why = `raw JSON instead of base64${Array.isArray(raw.accepts) ? "" : ", and flat: payTo, amount and network are not inside an accepts[] list"}`; } catch { /* neither */ }
+    throw new Error(`unreadable PAYMENT-REQUIRED header from ${url}: ${why}`);
+  }
   const options = (pr.accepts ?? []) as Requirement[];
   const picked = prefer ? options.find((a) => a.network === prefer) : options.find((a) => a.network.startsWith("ccd:")) ?? options[0];
   if (!picked) throw new Error(`no payment option${prefer ? ` on ${prefer}` : ""}`);

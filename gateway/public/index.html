@@ -44,6 +44,11 @@
   .nav a { color:var(--ink); text-decoration:none; opacity:.8; } .nav a:hover { opacity:1; text-decoration:underline; }
   .hero h1 { font-size:clamp(28px,4.4vw,42px); line-height:1.12; letter-spacing:-.02em; margin:0 0 12px; max-width:20ch; }
   .hero .sub { font-size:17px; color:var(--muted); max-width:62ch; margin:0 0 22px; }
+  .herotop { display:flex; gap:28px; align-items:center; }
+  .herotop > div { flex:1 1 auto; }
+  .vid { flex:0 0 320px; display:block; color:var(--accent); text-decoration:none; font-size:14px; font-weight:600; }
+  .vid img { display:block; width:320px; height:auto; border-radius:12px; border:1px solid var(--line); box-shadow:0 12px 30px rgba(0,0,0,.35); margin-bottom:8px; }
+  @media (max-width:760px) { .herotop { flex-direction:column; align-items:flex-start; } .vid, .vid img { width:100%; flex-basis:auto; } }
   .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:0 0 14px; }
   @media (max-width:760px) { .stats { grid-template-columns:1fr; } }
   .stat { display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; color:inherit; text-decoration:none; }
@@ -116,14 +121,16 @@
   </div>
 
   <section class="hero">
+    <div class="herotop"><div>
     <h1>Know who your AI agent pays.</h1>
     <p class="sub">Before an AI agent pays another, VeriFlow checks on Concordium that the seller is the registered agent it claims to be, and that the money goes to that agent's own wallet.</p>
+    </div><a class="vid" href="https://youtu.be/YTOxGQa3VK4" target="_blank" rel="noopener" aria-label="Watch the 72-second demo video"><img src="/video.jpg" alt="Demo video: 4 of 8 live x402 sellers could not be confirmed" width="320" height="180"><span>▶ Watch the 72-second video</span></a></div>
     <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (≈45 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See an impostor-style seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install.</span></p>
     <p class="small limits"><b>Plainly:</b> our demo buyer pays in <b>testnet</b> CCD · the checks read sellers live on Concordium <b>mainnet</b> too · the sample BTC/ETH call has shown <b>no edge</b> (every call so far is RISK_OFF).</p>
     <div class="stats">
       <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener"><b>4 of 8</b><span>live x402 sellers from other hackathon teams could not be confirmed on Concordium before payment (5 Dec; setup gaps, not fraud; each team told)</span></a>
       <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/census/mainnet/README.md" target="_blank" rel="noopener"><b>1,279 of 5,589</b><span>Active agents on Concordium mainnet fail the same checks (30 Nov), most because no wallet is bound</span></a>
-      <a class="stat" href="#paidCheck"><b>Your seller</b><span>Paste any x402 seller's URL in Try 1: our demo agent pays for the check, you get the verdict</span></a>
+      <a class="stat" href="#guardCard"><b>Your seller</b><span>Paste any x402 seller's URL: free in Try 4, or paid and recorded on Concordium in Try 1. No wallet needed</span></a>
     </div>
     <details class="more small"><summary>Who has used it, how to run it yourself, and the details</summary>
     <p class="small"><b>Is the problem real?</b> On 5 Dec we ran these checks, without paying, on every other hackathon team's live x402 seller we could find: <b>of 8, 4 would be paid and 4 refused</b> (a payTo that is not the agent's wallet, a missing Agent Card, two malformed payment headers). Setup gaps, not fraud; we told each team with the fix. Rerun any of them in Try 4 · <a href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener">the table</a>.</p>
@@ -178,6 +185,7 @@
     <p class="small"><b>This check is also sold as an x402 resource:</b> <span class="mono">GET /check?url=&lt;seller URL&gt;</span> (add <span class="mono">&amp;network=mainnet</span>), 1 testnet CCD, after the same zero-knowledge buyer proof as the signal. An agent that pays for it gets the verdict below as JSON; a check that cannot be completed is not charged.</p>
     <p class="muted lead">The same checks our buyer runs, as a guard any x402 agent can wrap around its own client (<a href="https://www.npmjs.com/package/concordium-x402-guard" target="_blank" rel="noopener">npm install concordium-x402-guard</a>). This server calls the seller, reads whom it wants to be paid, and checks that seller on Concordium. Nothing is paid. Results are cached for a minute. <b>One runs on Concordium mainnet</b>: x402 Doctor (#5120), checked live against the mainnet Agent Registry and its CIS-8 key binding by the published <code>concordium-x402-guard</code> package.</p>
     <p id="guardButtons" class="btnrow"></p>
+    <form id="guardUrlForm" class="btnrow pcrow"><input id="guardUrl" type="url" placeholder="Or paste any x402 seller's paid URL (GET), free" aria-label="Seller URL" required> <select id="guardNet" aria-label="Network"><option value="testnet">testnet</option><option value="mainnet">mainnet</option></select> <button id="guardUrlGo" type="submit">Check free</button></form>
     <div id="guardOut"></div>
   </div>
 
@@ -390,9 +398,21 @@
       [24, "Waiting for the payment to finalize on Concordium, then the seller records its re-check on-chain"],
     ]);
     try {
-      const r = await fetch("/demo/buy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asset }) }).finally(stopTicker);
-      const j = await readJson(r);
-      if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
+      const clicked = Date.now() - 5000;
+      let j;
+      try {
+        const r = await fetch("/demo/buy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asset }) });
+        j = await readJson(r);
+        if (!r.ok) { stopTicker(); out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
+      } catch (netErr) {
+        // The connection dropped, but the server may still be finishing the purchase: fetch this visitor's result when it lands
+        for (let i = 0; i < 30 && !j; i++) {
+          await sleep(3000);
+          try { const q = await fetch(`/demo/last?asset=${asset}&since=${clicked}`); if (q.ok) j = await q.json(); } catch (e2) { /* keep trying */ }
+        }
+        if (!j) { stopTicker(); out.innerHTML = '<p class="bad">The connection dropped and no result arrived within 90 seconds. Nothing is lost: press the button again.</p>'; return; }
+      }
+      stopTicker();
       const lines = [];
       const show = () => (out.innerHTML = replayNote(j) + `<ul class="checks">${lines.join("")}</ul>`);
       lines.push(step(true, `Buyer: agent #${j.buyer.agent}, account ${j.buyer.account.slice(0, 8)}…`)); show();
@@ -508,7 +528,24 @@
         $("guardButtons").querySelectorAll("button").forEach((x) => { x.disabled = true; x.classList.toggle("primary", x === b); });
         $("guardOut").innerHTML = '<p class="muted">Calling the seller and reading Concordium…</p>';
         try {
-          const j = await get(`/guard/check/${encodeURIComponent(b.dataset.id)}`);
+          renderGuard(await get(`/guard/check/${encodeURIComponent(b.dataset.id)}`));
+        } catch (e) {
+          $("guardOut").innerHTML = `<p class="bad">${esc(e.message)}</p>`;
+        } finally {
+          $("guardButtons").querySelectorAll("button").forEach((x) => (x.disabled = false));
+        }
+      }));
+      $("guardUrlForm").onsubmit = async (ev) => {
+        ev.preventDefault();
+        $("guardUrlGo").disabled = true;
+        $("guardOut").innerHTML = '<p class="muted">Calling the seller and reading Concordium…</p>';
+        try { const r = await fetch(`/guard/check-url?url=${encodeURIComponent($("guardUrl").value)}&network=${$("guardNet").value}`); renderGuard(await readJson(r)); }
+        catch (e) { $("guardOut").innerHTML = `<p class="bad">${esc(e.message)}</p>`; }
+        finally { $("guardUrlGo").disabled = false; }
+      };
+    } catch (e) { $("guardCard").hidden = true; }
+  }
+  function renderGuard(j) {
           if (j.error) { $("guardOut").innerHTML = `<p class="bad">${esc(j.message || j.error)}</p>`; return; }
           const passed = j.checks.filter((c) => c.ok).length;
           $("guardOut").innerHTML =
@@ -519,13 +556,6 @@
             (j.network === "mainnet" && j.asks && String(j.asks.network || "").startsWith("eip155:")
               ? `<p class="small muted">This seller is paid on Base (${esc(j.asks.network)}${j.asks.asset && /^0x833589/i.test(j.asks.asset) ? `, ${Number(j.asks.amount) / 1e6} USDC` : ""}). A Base address cannot be an <span class="mono">agentWallet</span>, so the last check is that this key is bound to the agent's owner in CIS-8. Mainnet registries read: <a href="https://ccdexplorer.io/mainnet/contract/10082/0" target="_blank" rel="noopener">Agent Registry &lt;10082,0&gt;</a> · <a href="https://ccdexplorer.io/mainnet/contract/10081/0" target="_blank" rel="noopener">CIS-8 &lt;10081,0&gt;</a>.</p>`
               : "");
-        } catch (e) {
-          $("guardOut").innerHTML = `<p class="bad">${esc(e.message)}</p>`;
-        } finally {
-          $("guardButtons").querySelectorAll("button").forEach((x) => (x.disabled = false));
-        }
-      }));
-    } catch (e) { $("guardCard").hidden = true; }
   }
   // "payTo is the agent's on-chain wallet" is the check's name, a statement that held for a passing seller: say it failed
   function failedLine(checks, summary) {
