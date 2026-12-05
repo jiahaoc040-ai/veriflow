@@ -12,7 +12,9 @@ Scored on: Technical Implementation 30%, Usefulness / Viability 25%, Creativity 
 
 **VeriFlow: the trust layer for AI agents that pay each other on Concordium.**
 
-When one AI agent pays another over x402, it cannot tell who it is paying: anyone can copy an honest agent's name, Agent Card and badge and put their own wallet in `payTo`, and a stock x402 client pays it. The seller cannot tell who is buying, and nobody can show that what was sold was not changed afterwards.
+**Know who your AI agent pays.** Before an agent pays an x402 seller, nothing in the payment tells it whether the wallet in `payTo` is that seller's own. Of the 8 live x402 sellers from other hackathon teams that we could find and check without paying, 4 could not be confirmed on Concordium, each because of a fixable setup gap ([table](https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md)). Our outside users so far are one other team (x402 Doctor), a friend of the developer and a single tester from the hackathon Discord; all other use is our own.
+
+In more detail: anyone can copy an honest agent's name, Agent Card and badge and put their own wallet in `payTo`, and a stock x402 client pays it. The seller cannot tell who is buying, and nobody can show that what was sold was not changed afterwards.
 
 VeriFlow checks both sides against Concordium, and sells the check itself:
 
@@ -23,8 +25,6 @@ VeriFlow checks both sides against Concordium, and sells the check itself:
 - **What was sold cannot be rewritten:** our reference seller sells a daily BTC/ETH call, committed to our contract before its outcome under a scoring rule registered before the first commit; calls are revealed and scored by a public workflow.
 
 **Works today, on testnet, with no wallet:** the live site's first button buys a seller check of another team's agent on mainnet (x402 Doctor, #5120) in about 45 seconds and shows the verdict, the payment and the on-chain record; your browser hashes the verdict and finds it in that record. Two more buttons buy a call directly and through the escrow. With a Concordium Browser Wallet, `/buy` lets you buy a call or a check from your own account.
-
-**The problem is real here:** we ran the paying agent's checks, without paying, on every other hackathon team's live x402 seller we could find. Of 8, 4 would be paid and 4 cannot be confirmed on Concordium (a payTo that is not the agent's wallet, a missing Agent Card, two malformed payment headers). We told each team with the fix; the table is in https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md.
 
 **Used by others (keys that are not ours):** x402 Doctor (another team) bought a call through our npm guard and posted its check of our seller (PASS) as GitHub issue #21; a friend of the developer bought through the escrow from his own wallet, paid for a check, and runs our GitHub Action daily in his own repository; a tester from the hackathon Discord bought a call. That is three outside accounts, not demand, and we say so.
 
