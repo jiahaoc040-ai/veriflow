@@ -1,0 +1,27 @@
+name: links
+
+# Every link in the judge-facing documents still opens: README, JUDGES, TRY_IT, SUBMISSION, the evidence files.
+# Read-only: it reports in the job summary and changes nothing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["**/*.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  lychee:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress --max-concurrency 4 --max-retries 3 --retry-wait-time 5 --timeout 30
+            --accept 200,204,206,429
+            --exclude 'localhost' --exclude '127\.0\.0\.1' --exclude 'seller\.example' --exclude 'me\.test'
+            README.md JUDGES.md TRY_IT.md SECURITY.md docs/SUBMISSION.md docs/evidence/*.md
+          fail: true
