@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VeriFlow · Know who your AI agent pays</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* === THEME === */
+:root{--desk:#E9E4DA;--paper:#FBF9F4;--ink:#1E1C19;--muted:#5E594F;--rule:#B8B1A3;--ok:#1F6B4F;--no:#B3301A;--screen:#1B1D21;
+--serif:'DM Serif Display',Georgia,serif;--mono:'JetBrains Mono','Courier New',monospace;--stage-bg:#E9E4DA;--slide-bg:#E9E4DA;}
+*{margin:0;padding:0;box-sizing:border-box}
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+/* === TYPE === */
+.slide{color:var(--ink);font-family:var(--mono);}
+.kicker{position:absolute;left:140px;top:96px;font-size:22px;letter-spacing:3px;color:var(--muted);text-transform:uppercase}
+.pg{position:absolute;right:140px;top:96px;font-size:22px;letter-spacing:3px;color:var(--muted)}
+h1,h2{font-family:var(--serif);font-weight:400;line-height:1.02}
+h1{font-size:136px}
+h2{font-size:88px}
+.lede{font-size:30px;line-height:1.55;color:var(--muted)}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--no);font-weight:700}
+/* === PAPER (receipt) === */
+.receipt{position:absolute;background:var(--paper);box-shadow:0 28px 56px rgba(30,28,25,.16);padding:52px 52px;font-size:25px;line-height:1.75}
+.receipt.torn:after{content:"";position:absolute;left:0;right:0;bottom:-18px;height:18px;background:radial-gradient(circle at 12px 0,var(--paper) 12px,transparent 13px) 0 0/24px 18px repeat-x}
+.hr{border-top:3px dashed var(--rule);margin:18px 0}
+.row{display:flex;justify-content:space-between;gap:24px}
+.c{text-align:center}
+.stamp{position:absolute;transform:rotate(-11deg);border:6px solid currentColor;font-weight:700;font-size:40px;padding:8px 26px;letter-spacing:3px;border-radius:8px;opacity:.9}
+/* === SCREEN (real screenshots) === */
+.shot{position:absolute;background:var(--screen);border-radius:14px;padding:18px;box-shadow:0 28px 56px rgba(30,28,25,.22)}
+.shot img{display:block;width:100%;height:auto;border-radius:6px;max-height:none}
+.cap{position:absolute;font-size:22px;color:var(--muted);letter-spacing:1px}
+/* === LISTS === */
+.steps{list-style:none;font-size:28px;line-height:1.5}
+.steps li{display:flex;gap:28px;padding:18px 0;border-top:3px dashed var(--rule)}
+.steps li:last-child{border-bottom:3px dashed var(--rule)}
+.steps .n{font-family:var(--serif);font-size:44px;line-height:1;min-width:48px;color:var(--ok)}
+.steps b{font-weight:700}
+/* === MOTION === */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .6s cubic-bezier(.16,1,.3,1),transform .6s cubic-bezier(.16,1,.3,1)}
+.slide.visible .reveal{opacity:1;transform:none}
+.slide.visible .d1{transition-delay:.12s}.slide.visible .d2{transition-delay:.24s}.slide.visible .d3{transition-delay:.36s}
+@media print{.reveal{opacity:1!important;transform:none!important}}
+.counter{position:fixed;right:24px;bottom:18px;font:14px var(--mono);color:#8a8478;z-index:10}
+</style></head><body>
+<div class="deck-viewport"><main class="deck-stage" id="deckStage">
+<section class="slide active">
+<h1 class="reveal" style="position:absolute;left:140px;top:250px;width:960px">Know who your AI agent pays.</h1>
+<p class="lede reveal d1" style="position:absolute;left:144px;top:700px;width:860px">Before an agent signs an x402 payment, VeriFlow checks the seller on Concordium. At payment, the contract enforces it. Afterwards, nothing can be rewritten.</p>
+<div class="cap" style="left:144px;bottom:96px">VERIFLOW · CONCORDIUM TRUSTED AGENTS HACKATHON · CHIA-HAO CHEN</div>
+<div class="receipt torn reveal d2" style="right:170px;top:110px;width:600px;height:860px;transform:rotate(1.6deg)">
+<div class="c"><b>SELLER CHECK</b><br>x402 Doctor · agent #5120</div><div class="hr"></div>
+<div class="row"><span>badge advertised</span><span class="ok">PASS</span></div>
+<div class="row"><span>registered, Active</span><span class="ok">PASS</span></div>
+<div class="row"><span>official badge</span><span class="ok">PASS</span></div>
+<div class="row"><span>card hash pinned</span><span class="ok">PASS</span></div>
+<div class="row"><span>payTo = agentWallet</span><span class="ok">PASS</span></div><div class="hr"></div>
+<div class="row"><b>VERDICT</b><b class="ok">WOULD PAY</b></div>
+<div class="row"><span>record</span><span>on-chain</span></div><div class="hr"></div>
+<div class="c" style="font-size:20px;color:var(--muted)">sha-256 matches the delivery record</div>
+<div class="stamp" style="right:70px;bottom:120px;color:#C2361B">VERIFIED</div></div>
+<!-- notes: One sentence: before your agent pays, know who it is paying. --></section>
+<section class="slide">
+<div class="kicker">The problem</div><div class="pg">02</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:200px;width:760px">An x402 payment says where the money goes. Not whose wallet that is.</h2>
+<p class="lede reveal d1" style="position:absolute;left:144px;top:690px;width:720px">A stock client pays whatever <b>payTo</b> it is handed. Copy an honest agent’s name and card, swap in your own wallet, and it still gets paid.</p>
+<div class="shot reveal d2" style="left:960px;top:230px;width:820px"><img src="img/refused.png" alt="VeriFlow refusing vet402: payTo is not the agent's on-chain wallet"></div>
+<div class="cap reveal d3" style="left:960px;top:880px;width:820px">Live, 6 Dec: a real hackathon seller (vet402, agent #1268) asks to be paid at a wallet that is not its agent’s. Refused before paying.</div></section>
+<section class="slide">
+<div class="kicker">Does the problem exist?</div><div class="pg">03</div>
+<div class="reveal" style="position:absolute;left:140px;top:230px;font-family:var(--serif);font-size:260px;line-height:.9">4 of 8</div>
+<p class="lede reveal d1" style="position:absolute;left:144px;top:520px;width:700px">live x402 sellers from other teams in this hackathon could not be confirmed on Concordium before paying. Setup gaps, not fraud: each team was told the fix.</p>
+<div class="cap reveal d1" style="left:144px;top:830px;width:700px">Checked 5 Dec, rechecked 6 Dec. Rerun any of them free on the site.</div>
+<div class="receipt torn reveal d2" style="right:170px;top:150px;width:780px;transform:rotate(-1deg)">
+<div class="c"><b>HACKATHON SELLER CENSUS</b><br>5 Dec 2026</div><div class="hr"></div><div class="row"><span>MainsMarker #990</span><span class="ok">WOULD PAY</span></div><div class="row"><span>Oracle Scout #1253</span><span class="ok">WOULD PAY</span></div><div class="row"><span>Clear to Pay #1287</span><span class="ok">WOULD PAY</span></div><div class="row"><span>x402 Doctor #5120 · mainnet</span><span class="ok">WOULD PAY</span></div><div class="row"><span>vet402 /judge · wrong wallet</span><span class="no">REFUSED</span></div><div class="row"><span>APIX · no Agent Card</span><span class="no">REFUSED</span></div><div class="row"><span>Kira · no 402 terms</span><span class="no">REFUSED</span></div><div class="row"><span>ProxID · unreadable terms</span><span class="no">REFUSED</span></div><div class="hr"></div>
+<div class="row"><b>PASS</b><b>4</b></div><div class="row"><b>REFUSED</b><b>4</b></div></div></section>
+<section class="slide">
+<div class="kicker">How VeriFlow closes it</div><div class="pg">04</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:190px">One payment, three checkpoints.</h2>
+<div class="receipt reveal d1" style="left:140px;top:420px;width:500px;height:460px;transform:rotate(-1.2deg)"><div style="font-size:22px;color:var(--muted)">01 · BEFORE PAYING</div><div style="font-family:var(--serif);font-size:52px;line-height:1.05;margin:18px 0 24px">Check the seller</div><div style="font-size:24px;line-height:1.6">Five checks read from a Concordium node. No match, no signature.</div></div>
+<div class="receipt reveal d2" style="left:710px;top:440px;width:500px;height:460px;transform:rotate(.8deg)"><div style="font-size:22px;color:var(--muted)">02 · AT PAYMENT</div><div style="font-family:var(--serif);font-size:52px;line-height:1.05;margin:18px 0 24px">Both sides, on-chain</div><div style="font-size:24px;line-height:1.6">Seller re-checks the buyer’s ZK proof. The escrow contract reads the registry itself.</div></div>
+<div class="receipt reveal d3" style="left:1280px;top:420px;width:500px;height:460px;transform:rotate(-.6deg)"><div style="font-size:22px;color:var(--muted)">03 · AFTER</div><div style="font-family:var(--serif);font-size:52px;line-height:1.05;margin:18px 0 24px">Nothing rewritten</div><div style="font-size:24px;line-height:1.6">Every paid check leaves a delivery record; every call sold is committed before its outcome.</div></div></section>
+<section class="slide">
+<div class="kicker">01 · Before paying</div><div class="pg">05</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:180px;width:620px">Five checks, before any signature.</h2>
+<ol class="steps reveal d1" style="position:absolute;left:140px;top:470px;width:620px;font-size:25px">
+<li><span class="n">1</span><span>Badge advertised</span></li><li><span class="n">2</span><span>Registered and Active in CIS-8004</span></li><li><span class="n">3</span><span>Official badge check passes</span></li><li><span class="n">4</span><span>Agent Card hash unchanged</span></li><li><span class="n">5</span><span><b>payTo</b> is the agent’s wallet, or a CIS-8 key of its owner</span></li></ol>
+<div class="shot reveal d2" style="left:860px;top:200px;width:920px"><img src="img/check.png" alt="Paid check result: x402 Doctor on mainnet, all five checks pass"></div>
+<div class="cap reveal d3" style="left:860px;top:640px;width:920px">Live, 6 Dec: our demo buyer paid 1 testnet CCD for this check of x402 Doctor, a seller on Concordium <b>mainnet</b>.</div>
+<div class="cap reveal d3" style="left:860px;top:760px;width:920px;color:var(--ink);font-size:24px;line-height:1.6">Free and self-hosted as <b>npm concordium-x402-guard</b>, a GitHub Action and an MCP tool. Also sold as an x402 resource, <b>GET /check</b>.</div></section>
+<section class="slide">
+<div class="kicker">01 · Before paying</div><div class="pg">06</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:200px;width:1500px">The verdict you bought is the verdict on-chain.</h2>
+<div class="shot reveal d1" style="left:140px;top:470px;width:1640px"><img src="img/record.png" alt="Delivery record on Concordium; the browser's SHA-256 matches"></div>
+<p class="lede reveal d2" style="position:absolute;left:144px;top:760px;width:1500px">The seller registers the payment and the SHA-256 of the exact JSON it returned. Your browser hashes what it received and finds that hash in the record. A check that cannot be completed is not charged.</p></section>
+<section class="slide">
+<div class="kicker">02 · At payment</div><div class="pg">07</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:180px;width:700px">The contract decides, not our server.</h2>
+<p class="lede reveal d1" style="position:absolute;left:144px;top:480px;width:640px">Escrow <b>&lt;13171,0&gt;</b> calls the Agent Registry inside the payment and again at release, and pays only the wallet it recorded. Verifiable build.</p>
+<p class="lede reveal d1" style="position:absolute;left:144px;top:740px;width:640px">The other side: the seller re-checks the buyer’s <b>Verify &amp; Access</b> proof (18+, not restricted) at every payment.</p>
+<div class="shot reveal d2" style="left:880px;top:220px;width:900px"><img src="img/escrow.png" alt="Escrow: refused 3 invalid agents, then paid and released to the registered wallet"></div>
+<div class="cap reveal d3" style="left:880px;top:560px;width:900px">Live, 6 Dec: refused a revoked agent (−3), one with no wallet (−4) and one not registered (−2), then paid #1313’s registered wallet.</div></section>
+<section class="slide">
+<div class="kicker">03 · After</div><div class="pg">08</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:200px;width:880px">Sold before the outcome. Scored after. Nothing edited.</h2>
+<p class="lede reveal d1" style="position:absolute;left:144px;top:560px;width:820px">Our reference seller sells a daily BTC/ETH call. Each is committed to <b>&lt;13115,0&gt;</b> before its outcome, revealed after 7 days, scored by a rule whose hash was registered before the first commit.</p>
+<div class="receipt torn reveal d2" style="right:170px;top:200px;width:640px;transform:rotate(1.2deg)">
+<div class="c"><b>HONEST LABEL</b></div><div class="hr"></div>
+<div class="row"><span>calls committed</span><span class="ok">EVERY DAY</span></div>
+<div class="row"><span>calls revealed</span><span class="ok">ON TIME</span></div>
+<div class="row"><span>label up to submission</span><span>RISK_OFF</span></div>
+<div class="row"><span>edge claimed</span><span class="no">NONE</span></div><div class="hr"></div>
+<div style="font-size:22px;line-height:1.6;color:var(--muted)">The call is a worked example so the whole flow runs end to end. The public score report updates daily.</div></div></section>
+<section class="slide">
+<div class="kicker">It works · no wallet, nothing to install</div><div class="pg">09</div>
+<div class="shot reveal" style="left:140px;top:190px;width:980px"><img src="img/home.png" alt="VeriFlow live site home page"></div>
+<div class="cap reveal" style="left:140px;top:770px;width:980px">veriflow-yrhp.onrender.com</div>
+<ol class="steps reveal d1" style="position:absolute;left:1200px;top:190px;width:580px;font-size:25px">
+<li><span class="n">1</span><span><b>Buy a seller check</b><br>45–90 s, verdict matched on-chain</span></li>
+<li><span class="n">2</span><span><b>An agent buys a call</b><br>30–60 s, both sides checked</span></li>
+<li><span class="n">3</span><span><b>Pay through the escrow</b><br>about 25 s, contract refuses 3 bad agents</span></li>
+<li><span class="n">4</span><span><b>Free check</b><br>paste any x402 seller, ≈5 s</span></li></ol></section>
+<section class="slide">
+<div class="kicker">Technical implementation</div><div class="pg">10</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:190px;width:560px">Every part of Concordium it touches.</h2>
+<p class="cap reveal d1" style="left:144px;top:640px;width:520px;line-height:1.6">Each line has a transaction in JUDGES.md. Everything that sends is on testnet; the guard also reads mainnet live.</p>
+<div class="receipt reveal d2" style="left:780px;top:170px;width:1000px;transform:rotate(-.6deg);font-size:24px">
+<div class="c"><b>COMPONENTS USED</b></div><div class="hr"></div><div class="row" style="padding:6px 0"><b>CIS-8004 Agent Registry</b><span style="color:var(--muted);text-align:right">read before every payment; escrow calls agentOf</span></div><div class="row" style="padding:6px 0"><b>Verified by Concordium</b><span style="color:var(--muted);text-align:right">official badge check, one of the five</span></div><div class="row" style="padding:6px 0"><b>CIS-8 Key Registry</b><span style="color:var(--muted);text-align:right">Base payout must be the owner’s bound key</span></div><div class="row" style="padding:6px 0"><b>Verify & Access</b><span style="color:var(--muted);text-align:right">buyer ZK proof, re-checked every payment</span></div><div class="row" style="padding:6px 0"><b>x402 + sponsored tx</b><span style="color:var(--muted);text-align:right">CCD via Concordium’s hosted facilitator</span></div><div class="row" style="padding:6px 0"><b>Protocol-Level Tokens</b><span style="color:var(--muted);text-align:right">also priced in EUDemo and our hh-VFUSD</span></div><div class="row" style="padding:6px 0"><b>Rust contracts</b><span style="color:var(--muted);text-align:right">escrow &lt;13171,0&gt;, commit-reveal &lt;13115,0&gt;</span></div></div></section>
+<section class="slide">
+<div class="kicker">Usefulness</div><div class="pg">11</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:200px;width:1500px">Used outside the team. Small, early, and on the record.</h2>
+<div class="receipt reveal d1" style="left:140px;top:470px;width:470px;transform:rotate(-1deg)"><div style="font-family:var(--serif);font-size:120px;line-height:1">4</div><div style="font-size:24px;line-height:1.5">outside accounts paid, from keys that are not ours</div></div>
+<div class="receipt reveal d2" style="left:700px;top:490px;width:470px;transform:rotate(.8deg)"><div style="font-family:var(--serif);font-size:120px;line-height:1">2</div><div style="font-size:24px;line-height:1.5">of them other teams: OpenTab and x402 Doctor</div></div>
+<div class="receipt reveal d3" style="left:1260px;top:470px;width:520px;transform:rotate(-.5deg)"><div style="font-family:var(--serif);font-size:120px;line-height:1">3</div><div style="font-size:24px;line-height:1.5">ways to adopt with no wallet: npm, a GitHub Action, an MCP tool</div></div>
+<div class="cap" style="left:144px;bottom:96px;width:1600px">We do not claim demand. Every purchase is listed with its transaction in JUDGES.md.</div></section>
+<section class="slide">
+<div class="kicker">Path to mainnet</div><div class="pg">12</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:190px;width:640px;font-size:76px">Already reading mainnet. Six steps to selling there.</h2>
+<p class="lede reveal d1" style="position:absolute;left:144px;top:700px;width:600px">Done when an agent we do not run makes the first mainnet purchase. The contract and legal reviews, not the code, set the timeline.</p>
+<ol class="steps reveal d2" style="position:absolute;left:860px;top:180px;width:920px;font-size:25px">
+<li><span class="n">1</span><span>Register our seller on mainnet, badge, bind its wallet</span></li>
+<li><span class="n">2</span><span>Independent review of both contracts; redeploy as verifiable builds</span></li>
+<li><span class="n">3</span><span>Owner key on a hardware wallet; separate signing accounts</span></li>
+<li><span class="n">4</span><span>Mainnet facilitator, own node, always-on host</span></li>
+<li><span class="n">5</span><span>Price in a euro stablecoin PLT once one has liquidity</span></li>
+<li><span class="n">6</span><span>Legal review before the first mainnet sale</span></li></ol></section>
+<section class="slide">
+<h1 class="reveal" style="position:absolute;left:140px;top:220px;width:1000px;font-size:120px">Before your agent pays, know who it is paying.</h1>
+<div class="receipt torn reveal d1" style="right:170px;top:170px;width:620px;transform:rotate(1.4deg);font-size:24px">
+<div class="c"><b>VERIFLOW</b></div><div class="hr"></div>
+<div>live demo<br><b>veriflow-yrhp.onrender.com</b></div><div class="hr"></div>
+<div>code<br><b>github.com/jiahaoc040-ai/veriflow</b></div><div class="hr"></div>
+<div>every claim, with its transaction<br><b>JUDGES.md</b></div><div class="hr"></div>
+<div>video<br><b>youtu.be/YTOxGQa3VK4</b></div></div>
+<div class="cap" style="left:144px;bottom:96px">CHIA-HAO CHEN · CONCORDIUM TRUSTED AGENTS HACKATHON</div></section>
+</main></div><div class="counter" id="counter"></div>
+<script>
+/* === CONTROLLER: fixed stage scale, keys, wheel, touch, counter === */
+class SlidePresentation{constructor(){this.slides=[...document.querySelectorAll('.slide')];this.i=0;this.stage=document.getElementById('deckStage');this.counter=document.getElementById('counter');
+const scale=()=>{const f=Math.min(innerWidth/1920,innerHeight/1080);this.stage.style.transform=`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`};scale();addEventListener('resize',scale);
+addEventListener('keydown',e=>{if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();this.go(this.i+1)}if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();this.go(this.i-1)}if(e.key==='Home')this.go(0);if(e.key==='End')this.go(this.slides.length-1)});
+let lock=0;addEventListener('wheel',e=>{const t=Date.now();if(t-lock<600)return;lock=t;this.go(this.i+(e.deltaY>0?1:-1))},{passive:true});
+let x0=null;addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});addEventListener('touchend',e=>{if(x0===null)return;const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>40)this.go(this.i+(d<0?1:-1));x0=null});
+const h=parseInt(location.hash.slice(1));this.go(isNaN(h)?0:h-1)}
+go(n){this.i=Math.max(0,Math.min(n,this.slides.length-1));this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i)});this.counter.textContent=`${this.i+1} / ${this.slides.length}`;history.replaceState(null,'','#'+(this.i+1))}}
+new SlidePresentation();
+</script></body></html>
