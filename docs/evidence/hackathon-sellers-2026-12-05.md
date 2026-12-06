@@ -3,7 +3,7 @@
 Every live x402 seller from another team that we could find with a public paid route, checked by the site's free check
 (`GET https://veriflow-yrhp.onrender.com/guard/check/<id>`, the fixed list in `gateway/src/guard-presets.ts`):
 the same checks a paying agent runs, without paying. Checked 2026-12-05 about 06:05 UTC; the four refusals checked again about 10:10 UTC, same answers.
-Anyone can rerun each one: the homepage, Try 4.
+Anyone can rerun each one: the homepage, Try 4. **Rechecked 2026-12-06 about 06:07 UTC: the same 4 pass and the same 4 are refused, for the same reasons;** none of the four has changed its route yet.
 
 A refusal means a paying agent could not confirm the payment on Concordium. It is not a claim of fraud; each one below is a setup gap the team can fix.
 

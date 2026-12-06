@@ -126,10 +126,11 @@
     <h1>Know who your AI agent pays.</h1>
     <p class="sub">Before an AI agent pays another, VeriFlow checks on Concordium that the seller is the registered agent it claims to be, and that the money goes to that agent's own wallet.</p>
     </div><a class="vid" href="https://youtu.be/YTOxGQa3VK4" target="_blank" rel="noopener" aria-label="Watch the 72-second demo video"><img src="/video.jpg" alt="Demo video: 4 of 8 live x402 sellers could not be confirmed" width="320" height="180"><span>▶ Watch the 72-second video</span></a></div>
-    <p class="cta"><a class="button primary" href="#paidCheck">Try the product: buy a seller check (45–90 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See a mismatched seller refused (free, ≈5 s)</a> <a class="button" href="#demo">An agent buys a call</a> <a class="button" href="#escrowDemo">Pay through the escrow</a> <span class="muted small">No wallet, nothing to install.</span></p>
+    <p class="cta"><a class="button primary" href="#paidCheck" id="heroBuy">1 · Buy a seller check now (45–90 s)</a> <a class="button" href="#guardCard" id="heroRefuse">See a mismatched seller refused (free, ≈5 s)</a> <a class="button" href="#demo">2 · An agent buys from our reference seller</a> <a class="button" href="#escrowDemo">3 · Pay through the escrow</a> <span class="muted small">No wallet, nothing to install.</span></p>
+    <p class="small limits"><b>Words used here:</b> <b>payTo</b>, the address a seller asks to be paid at · <b>Agent Registry</b> (CIS-8004), Concordium's on-chain list of agents and their wallets · <b>Agent Card</b>, a seller's public profile, its hash pinned on-chain · <b>CIS-8</b>, Concordium's registry of an owner's keys on other chains (e.g. Base).</p>
     <p class="small limits"><b>Plainly:</b> our demo buyer pays in <b>testnet</b> CCD · the checks read sellers live on Concordium <b>mainnet</b> too · the sample BTC/ETH call has shown <b>no edge</b> (every call so far is RISK_OFF).</p>
     <div class="stats">
-      <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener"><b>4 of 8</b><span>live x402 sellers from other hackathon teams could not be confirmed before payment (5 Dec): 1 asks to be paid at a wallet that is not its agent's, 3 send no Agent Card or payment terms a standard client can read. Setup gaps, not fraud; each team told</span></a>
+      <a class="stat" href="https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md" target="_blank" rel="noopener"><b>4 of 8</b><span>live x402 sellers from other hackathon teams could not be confirmed before payment (5 Dec, rechecked 6 Dec): 1 asks to be paid at a wallet that is not its agent's, 3 send no Agent Card or payment terms a standard client can read. Setup gaps, not fraud; each team told</span></a>
       <a class="stat" href="#escrowDemo"><b>Enforced on-chain</b><span>Our escrow contract calls the Agent Registry inside the payment and again at payout, and pays only the wallet the registry names: no server decides (Try 3)</span></a>
       <a class="stat" href="#guardCard"><b>Your seller</b><span>Paste any x402 seller's URL: free in Try 4, or paid and recorded on Concordium in Try 1. No wallet needed</span></a>
     </div>
@@ -372,6 +373,13 @@
     return () => clearInterval(id);
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // The first button starts the pre-filled purchase, not just a scroll
+  document.addEventListener("click", (ev) => {
+    const t = ev.target.closest("#heroBuy, .seeRefuse");
+    if (!t) return;
+    if (t.id === "heroBuy") { setTimeout(() => { const b = $("pcGo"); if (b && !b.disabled) b.click(); }, 400); }
+    else { ev.preventDefault(); const r = $("heroRefuse"); if (r) r.click(); }
+  });
   // The video plays right here, captions on; the link still opens YouTube if the embed cannot load
   document.querySelector(".vid").addEventListener("click", (ev) => {
     const a = ev.currentTarget;
@@ -402,7 +410,16 @@
   };
   const syncLeft = (n) => { $("demoLeft").textContent = `(${n} demo purchases left today, UTC.)`; $("pcLeft").textContent = `(Shares the demo's daily budget: ${n} left today, UTC.)`; };
   // A button that runs a ~30 s flow says so while it runs
-  const busy = (b, on, text = "Running… (about 30 s)") => { if (!b) return; if (on) { b.dataset.label = b.textContent; b.textContent = text; } else if (b.dataset.label) b.textContent = b.dataset.label; b.disabled = on; };
+  // While a button runs it shows the seconds so far, so a long wait reads as progress
+  const busy = (b, on, text = "Running… (about 30 s)") => {
+    if (!b) return;
+    clearInterval(b._tick);
+    if (on) {
+      b.dataset.label = b.textContent; const t0 = Date.now(); b.textContent = text;
+      b._tick = setInterval(() => (b.textContent = `${text} · ${Math.round((Date.now() - t0) / 1000)} s`), 1000);
+    } else if (b.dataset.label) b.textContent = b.dataset.label;
+    b.disabled = on;
+  };
   document.querySelectorAll("#demo button").forEach((b) => b.onclick = async () => {
     const asset = b.dataset.asset;
     document.querySelectorAll("#demo button").forEach((x) => (x.disabled = true));
@@ -653,7 +670,9 @@
         : `<p class="summary bad">🛑 Do not pay: ${failedLine(v.checks, v.summary)}. We paid 1 testnet CCD for this check (${txa(j.payment_tx, "payment")}).</p>`;
       const main = banner +
         `<p class="small muted">${v.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${v.agent ? `agent #${esc(v.agent)} · ` : ""}${esc(url)}</p>` + asks +
-        `<details><summary class="small muted">The ${v.checks.length} checks</summary><ul class="checks">${v.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, infoOnly(c) ? `${c.name}: no delivery record yet, which does not affect the verdict` : c.name, c.detail)).join("")}</ul></details>` + ours;
+        `<p class="small muted">The ${v.checks.filter((c) => !infoOnly(c)).length} checks behind the verdict:</p><ul class="checks">${v.checks.filter((c) => !infoOnly(c)).map((c) => step(c.ok, c.name, c.detail)).join("")}</ul>` +
+        (v.checks.some(infoOnly) ? `<p class="small muted">ℹ️ Not part of the verdict: an independent delivery record (vet402) has no history for this seller yet.</p>` : "") +
+        (v.would_pay ? `<p class="small"><a href="#guardCard" class="seeRefuse">Now see the same checks refuse a seller whose payTo is not its agent's wallet (free, ≈5 s) →</a></p>` : "") + ours;
       if (!j.delivery_record) {
         out.innerHTML = main + `<p class="small muted">No delivery record linked yet; look it up later at <a class="mono" href="/delivery/${esc(String(j.payment_tx).slice(-64))}">/delivery/…</a></p>`;
       } else {
@@ -666,7 +685,7 @@
           const d = await get(j.delivery_record.lookup);
           const h = d.body !== undefined ? await sha256(d.body) : null;
           lines[0] = h && h === d.sha256
-            ? `<li class="ok">✅ Your browser hashed the exact verdict: SHA-256 <span class="mono">${esc(h.slice(0, 16))}…</span>, the hash the record names</li>`
+            ? `<li class="ok">✅ Your browser hashed the exact verdict: SHA-256 <span class="mono">${esc(h)}</span>, the hash the record names</li>`
             : `<li class="bad">❌ The verdict's hash does not match the record${h ? "" : " (no body to hash)"}</li>`;
           lines.push(`<li class="muted">… Reading the record back from Concordium</li>`); draw(lines);
           let onchain = null;
