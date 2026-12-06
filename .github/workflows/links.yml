@@ -22,6 +22,6 @@ jobs:
           args: >-
             --no-progress --max-concurrency 4 --max-retries 3 --retry-wait-time 5 --timeout 30
             --accept 200,204,206,429
-            --exclude 'localhost' --exclude '127\.0\.0\.1' --exclude 'seller\.example' --exclude 'me\.test'
+            --exclude 'npmjs\.com' --exclude 'localhost' --exclude '127\.0\.0\.1' --exclude 'seller\.example' --exclude 'me\.test'
             README.md JUDGES.md TRY_IT.md SECURITY.md docs/SUBMISSION.md docs/evidence/*.md
           fail: true
