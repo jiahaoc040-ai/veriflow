@@ -317,6 +317,14 @@ app.disable("x-powered-by");
 const trustProxy = trustProxySetting(process.env.TRUST_PROXY);
 if (trustProxy !== undefined) app.set("trust proxy", trustProxy);
 // Site-wide limit (per IP per minute); individual routes have stricter limits (e.g. /eligibility/challenge, which spends CCD)
+// A check that could not run: say what to send instead when the URL was not a paid route (feedback from the OpenTab team, 6 Dec)
+function checkFailedMessage(e: unknown, escrowPaid = false): string {
+  const tail = escrowPaid ? "" : " Nothing was charged.";
+  const msg = e instanceof Error ? e.message : String(e);
+  const no402 = /^expected HTTP 402 with a PAYMENT-REQUIRED header from .* got HTTP (\d+)/.exec(msg);
+  if (no402 && no402[1] !== "402") return `This URL answered HTTP ${no402[1]} to a GET, not 402: send the seller's paid route (the URL that answers HTTP 402 with payment terms), not its home page; its Agent Card at /.well-known/agent-card.json usually names it.${tail}`;
+  return `${msg}.${tail}`;
+}
 // The gateway's own MCP/A2A tools call its routes over localhost: those calls are limited where they enter (/mcp, /a2a), not here
 app.use(baselineLimit({ windowMs: 60_000, limit: Number(env("REQUESTS_PER_MIN", "300")), standardHeaders: "draft-8", legacyHeaders: false, skip: (req) => isSelfCall(req), keyGenerator: (req) => clientKey(visitorIp(req)) }));
 // sendFile sets Cache-Control: public, max-age=0 by default, which would override the no-store security header
@@ -581,7 +589,7 @@ app.get("/check", async (req, res) => {
     res.type("application/json").send(text);
   } catch (e) {
     // The buyer is not charged: an error answer is not settled
-    res.status(422).json({ error: "check_failed", message: e instanceof Error ? e.message : String(e), paid: false });
+    res.status(422).json({ error: "check_failed", message: checkFailedMessage(e), paid: false });
   }
 });
 const OPENAPI = openApi({ publicUrl: PUBLIC_URL, network: NETWORK, priceMicroCcd: PRICE_MICROCCD, payTo: PAY_TO, agentTokenId: AGENT_TOKEN_ID, registry: `<${AGENT_REGISTRY.index},${AGENT_REGISTRY.subindex}>`, escrowContract: /^\d+$/.test(process.env.ESCROW_CONTRACT?.trim() ?? "") ? process.env.ESCROW_CONTRACT!.trim() : undefined });
@@ -831,7 +839,7 @@ const sale = ESCROW_ON
             const e = await deliveries.record(ref, "check", sha256Hex(text), text);
             return { status: 200, body: { ...JSON.parse(text), delivery_record_tx: e.tx, delivery_ref: ref, response_sha256: sha256Hex(text) } };
           } catch (e) {
-            return { status: 422, body: { error: "check_failed", message: `${e instanceof Error ? e.message : String(e)}. Your escrow is paid and released; ask again with the same escrow_id, claim_token and URL.` } };
+            return { status: 422, body: { error: "check_failed", message: `${checkFailedMessage(e, true)} Your escrow is paid and released; ask again with the same escrow_id, claim_token and URL.` } };
           }
         },
         onDelivered: (id, _asset, body) => {

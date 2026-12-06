@@ -84,7 +84,9 @@ export async function deliveryRecord(tokenId: string, base: string, f: typeof fe
     const j = JSON.parse((await readCapped(r, 64 * 1024)).toString("utf8")) as { vet402?: { verdict?: string; reason?: string; N?: number }; trust_summary?: { line?: string } };
     const verdict = typeof j?.vet402?.verdict === "string" ? j.vet402.verdict.trim().toLowerCase() : "unreadable";
     const why = j?.trust_summary?.line ?? j?.vet402?.reason ?? "";
-    return { verdict, detail: `verdict "${verdict}"${typeof j?.vet402?.N === "number" ? ` from ${j.vet402.N} paid request(s)` : ""}${why ? `: ${why}` : ""}` };
+    // "unproven" only means no record yet: say how a seller gets one (feedback from the OpenTab team, 6 Dec)
+    const how = verdict === "unproven" ? '. It becomes "go" once vet402, which pays sellers itself, has bought from this seller and recorded the deliveries; it does not affect the verdict here' : "";
+    return { verdict, detail: `verdict "${verdict}"${typeof j?.vet402?.N === "number" ? ` from ${j.vet402.N} paid request(s)` : ""}${why ? `: ${why}` : ""}${how}` };
   } catch (e) {
     return { verdict: "unreachable", detail: `no usable answer from the delivery record service: ${e instanceof Error ? e.message : String(e)}` };
   }
