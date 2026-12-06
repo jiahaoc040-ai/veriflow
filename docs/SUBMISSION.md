@@ -77,3 +77,11 @@ Already usable on mainnet: the guard, the GitHub Action and the hosted check rea
 6. Legal review before the first mainnet sale.
 
 Done when an agent we do not run makes the first mainnet purchase. The contract and legal reviews, not the code, set the timeline; we have no date for them yet.
+
+## Optional: Link to Presentation
+
+https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/VeriFlow-deck.pdf
+
+## Optional: Live Demo Link
+
+https://veriflow-yrhp.onrender.com
