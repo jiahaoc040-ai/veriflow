@@ -193,7 +193,7 @@ export function demoBuyRouter(o: DemoOptions) {
       }
       if (!ok) { const rp = await replay("daily_limit", asset); if (rp) return res.json(rp); }
       if (!ok) return res.status(429).json({ error: "daily_limit", message: `The demo buys at most ${daily} calls per UTC day. Try again tomorrow, or buy one yourself (TRY_IT.md, Path B).` });
-      agent ??= await o.makeAgent();
+      agent ??= await Promise.resolve().then(() => o.makeAgent()).catch(async () => { await new Promise((r) => setTimeout(r, 3000)); return o.makeAgent(); });
       const a = agent;
       const b = await retryTransient(() => a.buySignal(asset));
       // Nothing was paid: give the purchase back to today's budget
@@ -261,7 +261,7 @@ export function demoBuyRouter(o: DemoOptions) {
         return res.status(503).json({ error: "counter_unavailable", message: "The demo's daily counter is unavailable right now, so nothing was bought. Try again in a minute." });
       }
       if (!ok) return res.status(429).json({ error: "daily_limit", message: `The demo buys at most ${daily} per UTC day. Use the free check above, or buy one yourself: npm run buyer -- check <URL> (TRY_IT.md).` });
-      agent ??= await o.makeAgent();
+      agent ??= await Promise.resolve().then(() => o.makeAgent()).catch(async () => { await new Promise((r) => setTimeout(r, 3000)); return o.makeAgent(); });
       if (!agent.buyPath) return res.status(503).json({ error: "demo_disabled", message: "This buyer cannot buy checks." });
       const bp = agent.buyPath.bind(agent);
       const b = await retryTransient(() => bp(`/check?url=${encodeURIComponent(url)}${network === "mainnet" ? "&network=mainnet" : ""}`));

@@ -133,7 +133,7 @@ Plus, from #1478: one USDC purchase on Base, one payment of 1 `EUDemo` ([`2faa32
 
 ## The same checks across mainnet
 
-We ran the buyer's pre-payment checks, read-only, over the whole **mainnet** Agent Registry `<10082,0>` (agents 1–5403, read from a Concordium node on 2026-11-25; [report](https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet), [code](gateway/src/census.ts)):
+We ran the buyer's pre-payment checks, read-only, over the whole **mainnet** Agent Registry `<10082,0>`, read from a Concordium node, twice: on 2026-11-25 (agents 1–5403) and on 2026-11-30 (agents 1–5598, the latest; [report](https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet), [code](gateway/src/census.ts)):
 
 - **Latest run, 30 Nov: 4,310 of 5,589 Active agents pass (77.1%), 1,279 fail, 1,125 of them with no wallet bound** ([census](https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet)). The breakdown below is from the 25 Nov run.
 - **About 1 in 4 Active agents (23.5%) failed on 25 Nov.** 4,124 of 5,393 (76.5%) have an on-chain `agentWallet` and an https Agent Card whose SHA-256 equals the on-chain hash. The other 1,269, each counted once: 1,114 have no wallet bound (634 of them also have a card that does not load); of those with a wallet, 31 cards do not load, 68 have no https card, and 56 cards no longer match their pinned hash. Passing is a low bar: all but one of the bound wallets are the owner's own account.

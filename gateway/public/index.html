@@ -198,7 +198,7 @@
     <div class="card metric"><div class="n" id="scored">–</div><div class="l" id="scoredLabel">first reveal</div></div>
     <div class="card metric"><div class="n" id="dups">–</div><div class="l" id="dupsLabel">asset-days with more than one commit on contract v2</div></div>
   </div>
-  <p class="small" id="scoreLine"><b>The record so far</b> (<a href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/latest.json" target="_blank" rel="noopener">latest report</a>, <a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2/history" target="_blank" rel="noopener">every run</a>): <span id="scoreText">as of 2026-12-04 08:10 UTC, integrity 24/24 commits and 10/10 v2 reveals due so far, no failures; 5 scored days, all 10 calls <code>RISK_OFF</code> (the labels have never switched), so 0 against −3.4983% for always holding.</span> Calls that never change cannot be told apart from a constant; the report says so itself.</p>
+  <p class="small" id="scoreLine"><b>The record so far</b> (<a href="https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/latest.json" target="_blank" rel="noopener">latest report</a>, <a href="https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2/history" target="_blank" rel="noopener">every run</a>): <span id="scoreText">loading the latest report… (if this line does not update, open the link: the report is the source)</span> Calls that never change cannot be told apart from a constant; the report says so itself.</p>
 
   <div class="card">
     <h2>On-chain commitments</h2>
@@ -452,7 +452,9 @@
       const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
       let j;
       try {
-        const r = await postWhenFree("/demo/buy", JSON.stringify({ asset, nonce }), b);
+        let r = await postWhenFree("/demo/buy", JSON.stringify({ asset, nonce }), b);
+        // The run stopped on a node read (often the first run after a restart): one automatic retry, as a visitor would
+        if (r.status === 502) { b._note = "a testnet node was slow; retrying once"; await sleep(4000); r = await postWhenFree("/demo/buy", JSON.stringify({ asset, nonce }), b); }
         j = await readJson(r);
         if (!r.ok) { stopTicker(); out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       } catch (netErr) {
@@ -668,7 +670,9 @@
       [26, "Waiting for the payment to finalize, then for the seller's on-chain delivery record"],
     ]);
     try {
-      const r = await postWhenFree("/demo/check", JSON.stringify({ url, network }), $("pcGo")).finally(stopTicker);
+      let r = await postWhenFree("/demo/check", JSON.stringify({ url, network }), $("pcGo"));
+      if (r.status === 502) { $("pcGo")._note = "a testnet node was slow; retrying once"; await sleep(4000); r = await postWhenFree("/demo/check", JSON.stringify({ url, network }), $("pcGo")); }
+      stopTicker();
       const j = await readJson(r);
       if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       const ours = j.seller_check ? `<details><summary class="small muted">Before paying for the check, our buyer also checked the seller of the check itself, this site (VeriFlow, agent #${esc(j.seller_check.agent || "1313")}): ${j.seller_check.ok ? "passed" : "failed"}</summary><ul class="checks">${j.seller_check.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, c.name, c.detail)).join("")}</ul></details>` : "";
