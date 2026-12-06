@@ -20,3 +20,10 @@ We aim to reply within 72 hours, and we will credit reporters in the fix commit 
 - Out of scope: Concordium itself, the Agent Registry service, `@x402/*` packages, and the hosting providers. Please report issues there to their maintainers.
 
 How each attack is defended today: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+
+## Reviewed and accepted (6 Dec 2026)
+
+An outside read-only review of commit `aaa7349` found no high-severity issue. Fixed after it: the proof-challenge route's quota is now per account *and* visitor (no one can use up a stranger's allowance) with a lower hourly and a new daily ceiling on what it can make the operator spend; rate-limit keys group IPv6 by /56; `/demo/last` answers only the random nonce the page sent with its own purchase; A2A takes a commitment only as 64 hex characters. Accepted, by design:
+
+- **The no-wallet demo gives the visitor the call it bought.** Our demo buyer pays with our testnet CCD and hands over what it bought, the same call anyone pays 1 CCD for; the daily budget bounds it. The call is a worked example with no edge.
+- **`/delivery/<payment>` shows the body of a paid check.** That is what lets anyone re-hash a verdict against its on-chain record. It reveals which seller URL a buyer checked; the verdict itself is the same one the free check returns.

@@ -435,17 +435,17 @@
       [24, "Waiting for the payment to finalize on Concordium, then the seller records its re-check on-chain"],
     ]);
     try {
-      const clicked = Date.now() - 5000;
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
       let j;
       try {
-        const r = await fetch("/demo/buy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asset }) });
+        const r = await fetch("/demo/buy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asset, nonce }) });
         j = await readJson(r);
         if (!r.ok) { stopTicker(); out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       } catch (netErr) {
         // The connection dropped, but the server may still be finishing the purchase: fetch this visitor's result when it lands
         for (let i = 0; i < 30 && !j; i++) {
           await sleep(3000);
-          try { const q = await fetch(`/demo/last?asset=${asset}&since=${clicked}`); if (q.ok) j = await q.json(); } catch (e2) { /* keep trying */ }
+          try { const q = await fetch(`/demo/last?nonce=${nonce}`); if (q.ok) j = await q.json(); } catch (e2) { /* keep trying */ }
         }
         if (!j) { stopTicker(); out.innerHTML = '<p class="bad">The connection dropped and no result arrived within 90 seconds. Nothing is lost: press the button again.</p>'; return; }
       }

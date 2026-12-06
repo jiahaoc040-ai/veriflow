@@ -74,12 +74,14 @@ export function clientKey(ip: string | undefined): string {
   const v4 = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
   if (v4) return v4[1];
   if (!ip.includes(":")) return ip;
-  // Expand "::" and keep the first four groups
+  // Expand "::" to eight groups
   const [head, tail = ""] = ip.toLowerCase().split("%")[0].split("::");
   const h = head ? head.split(":") : [];
   const tl = ip.includes("::") ? (tail ? tail.split(":") : []) : [];
   const groups = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - tl.length)).fill("0"), ...tl] : h;
-  return `${groups.slice(0, 4).map((g) => g || "0").join(":")}::/64`;
+  // By /56: a single customer is often handed a /56 or /48, so a /64 key let one visitor take many allowances
+  const g4 = ((parseInt(groups[3] || "0", 16) || 0) & 0xff00).toString(16);
+  return `${groups.slice(0, 3).map((g) => g || "0").join(":")}:${g4}::/56`;
 }
 
 /** TRUST_PROXY read literally: unset, "0" or "false" = off; a number = that many proxy hops; "true" = trust all (not advised) */

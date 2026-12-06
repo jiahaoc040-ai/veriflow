@@ -338,8 +338,12 @@ const validAccount = (req: express.Request) => {
 const limitChallenge = rateLimit([
   { limiter: new RateLimiter(5, 10 * MIN), key: ip, what: "per IP" },
   // Requests with a malformed account never reach the chain: they do not use up that account's or the site-wide quota (the per-IP limit still counts)
-  { limiter: new RateLimiter(3, 60 * MIN), key: (req) => validAccount(req) ?? undefined, what: "per account" },
-  { limiter: new RateLimiter(Number(env("CHALLENGES_PER_HOUR", "60")), 60 * MIN), key: (req) => (validAccount(req) ? "all" : undefined), what: "site-wide hourly budget" },
+  // Per account AND visitor: someone else asking for a stranger's account cannot use up that owner's allowance
+  { limiter: new RateLimiter(3, 60 * MIN), key: (req) => { const a = validAccount(req); return a ? `${a}|${ip(req) ?? ""}` : undefined; }, what: "per account" },
+  { limiter: new RateLimiter(10, 60 * MIN), key: (req) => validAccount(req) ?? undefined, what: "per account, all visitors" },
+  // Each challenge costs the operator a few CCD: an hourly and a daily ceiling bound what anyone can make it spend
+  { limiter: new RateLimiter(Number(env("CHALLENGES_PER_HOUR", "20")), 60 * MIN), key: (req) => (validAccount(req) ? "all" : undefined), what: "site-wide hourly budget" },
+  { limiter: new RateLimiter(Number(env("CHALLENGES_PER_DAY", "80")), 24 * 60 * MIN), key: (req) => (validAccount(req) ? "all" : undefined), what: "site-wide daily budget" },
 ]);
 const limitVerify = rateLimit([{ limiter: new RateLimiter(10, 10 * MIN), key: ip, what: "per IP" }]);
 const limitRead = rateLimit([{ limiter: new RateLimiter(120, MIN), key: ip, what: "per IP" }]);

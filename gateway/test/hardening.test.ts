@@ -30,10 +30,10 @@ test("Postgres TLS on unless the URL disables it or is local", () => {
   assert.equal(pgSsl("postgres://u:p@localhost:5432/x"), undefined);
 });
 
-test("rate-limit keys: IPv6 by /64, mapped IPv4 as IPv4", () => {
-  assert.equal(clientKey("2001:db8:1:2:aaaa::1"), "2001:db8:1:2::/64");
-  assert.equal(clientKey("2001:db8:1:2:ffff:ffff:ffff:ffff"), "2001:db8:1:2::/64");
-  assert.equal(clientKey("2001:db8::1"), "2001:db8:0:0::/64");
+test("rate-limit keys: IPv6 by /56, mapped IPv4 as IPv4", () => {
+  assert.equal(clientKey("2001:db8:1:2:aaaa::1"), "2001:db8:1:0::/56");
+  assert.equal(clientKey("2001:db8:1:2ff:ffff:ffff:ffff:ffff"), "2001:db8:1:200::/56");
+  assert.equal(clientKey("2001:db8::1"), "2001:db8:0:0::/56");
   assert.equal(clientKey("::ffff:203.0.113.9"), "203.0.113.9");
   assert.equal(clientKey("203.0.113.9"), "203.0.113.9");
   assert.equal(clientKey(undefined), "unknown");

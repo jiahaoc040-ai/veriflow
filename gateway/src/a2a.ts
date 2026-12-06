@@ -29,7 +29,9 @@ export function route(msg: IncomingMessage): { skill: Skill | "help"; commitment
   const text = parts.filter((p) => p?.kind === "text" && typeof p.text === "string").map((p) => p.text).join("\n");
   const data = Object.assign({}, ...parts.filter((p) => p?.kind === "data" && p.data && typeof p.data === "object").map((p) => p.data));
   const pick = (k: string) => (typeof data[k] === "string" ? (data[k] as string) : undefined);
-  const commitment = pick("commitment") ?? text.match(COMMITMENT)?.[0];
+  // Only a 64-hex commitment is ever used (it becomes part of a local path)
+  const picked = pick("commitment");
+  const commitment = (picked && /^[0-9a-f]{64}$/i.test(picked) ? picked.toLowerCase() : undefined) ?? text.match(COMMITMENT)?.[0];
   const account = pick("account") ?? text.match(ACCOUNT)?.[0];
   const canonical = pick("canonical");
   const asked = pick("skill");

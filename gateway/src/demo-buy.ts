@@ -167,11 +167,10 @@ export function demoBuyRouter(o: DemoOptions) {
   r.get("/demo/status", async (_req, res) => res.json({ enabled: true, left_today: await left(), daily_limit: daily, busy: lock.busy }));
 
   r.get("/demo/last", (req, res) => {
-    const asset = String(req.query.asset ?? "").toUpperCase();
-    const since = Number(req.query.since ?? 0);
-    const key = (o.ipOf ?? ((q) => q.ip ?? "unknown"))(req);
-    const m = mine.get(`${key}|${asset}`);
-    if (m && m.atMs >= since && now() - m.atMs <= 5 * 60_000) return res.json(m.body);
+    // Keyed by a random nonce the page sent with its purchase, not by IP: others behind the same NAT cannot fetch it
+    const nonce = String(req.query.nonce ?? "");
+    const m = /^[0-9a-f]{32}$/.test(nonce) ? mine.get(nonce) : undefined;
+    if (m && now() - m.atMs <= 5 * 60_000) return res.json(m.body);
     res.status(404).json({ error: "not_yet", busy: lock.busy });
   });
 
@@ -220,7 +219,8 @@ export function demoBuyRouter(o: DemoOptions) {
         left_today: await left(),
       };
       if (b.status === 200 && out.payment_tx) lastRun.set(asset, { at: new Date(now()).toISOString(), body: out });
-      mine.set(`${key}|${asset}`, { atMs: now(), body: out });
+      const nonce = String((req.body as { nonce?: unknown } | undefined)?.nonce ?? "");
+      if (/^[0-9a-f]{32}$/.test(nonce)) mine.set(nonce, { atMs: now(), body: out });
       for (const [k, v] of mine) if (now() - v.atMs > 5 * 60_000) mine.delete(k);
       res.json(out);
     } catch (e) {
