@@ -169,7 +169,7 @@
     <p class="muted lead">Our buyer agent <b>#1478</b> runs on this server. It checks this seller, agent <b>#1313</b>, on Concordium before signing anything, pays 1 testnet CCD over x402, and the seller checks it back. You pay nothing. Then your browser checks the call it bought against the chain. <span id="demoLeft"></span></p>
     <p class="btnrow"><button class="primary" data-asset="BTC">Buy a BTC call</button> <button data-asset="ETH">Buy an ETH call</button></p>
     <div id="demoOut"></div>
-    <details class="small muted"><summary>Who else has used this? (outside accounts, with transactions)</summary><p>This button is our own buyer. Bought by accounts outside the team, from their own wallets: a tester from the hackathon Discord (account 19760), <a href="https://ccdexplorer.io/testnet/transaction/521260c308b99168ca089038aad7d19da3e7de2785c7a218acc05f06bff5d8ed" target="_blank" rel="noopener">payment</a>, settled by our own facilitator, which paid the fee from our account 19719; and a friend of the developer new to Concordium (19836), <a href="https://ccdexplorer.io/testnet/transaction/1f904fb3fbeac7c77891d535c77aec585059447d438a3bd6a9953b8b5b3b4af1" target="_blank" rel="noopener">first payment</a> and, on 27 Nov, <a href="https://ccdexplorer.io/testnet/transaction/b064e4565fce7f5d55d4f75baf4971567a564662e6cea306a2d8731488dd6241" target="_blank" rel="noopener">another</a> whose buyer check the seller <a href="https://ccdexplorer.io/testnet/transaction/e630b2945f514ba6960ba759760e4f4cee43fcdf55814127c36bfc0d36c73d39" target="_blank" rel="noopener">recorded on-chain</a>; on 30 Nov he also bought through the escrow from his browser wallet at <a href="/buy">/buy</a> (<a href="https://ccdexplorer.io/testnet/transaction/d839a0e19041fbecfc37fe2aa7f65eb319105764c8f761a7561ea72ac666cd43" target="_blank" rel="noopener">pay</a>, <a href="https://ccdexplorer.io/testnet/transaction/d5f37ed59d7e8b0ee64f9e11a6c33f0cb56c21750e3c136bec2bbbeeb92a463a" target="_blank" rel="noopener">release</a>, both signed by him). And on 29 Nov another hackathon team, x402 Doctor, bought one call with our published guard in front of its own client (<a href="https://ccdexplorer.io/testnet/transaction/b5900b5944f31e505d4f7a4f3ddaac7b0a7f4761e4f0b3aedef2c52774b2982f" target="_blank" rel="noopener">payment</a>) and posted its seller check of this site as <a href="https://github.com/jiahaoc040-ai/veriflow/issues/21" target="_blank" rel="noopener">issue #21</a>. Three outside buyers is not demand, and we do not claim it.</p></details>
+    <details class="small muted"><summary>Who else has used this? (outside accounts, with transactions)</summary><p>This button is our own buyer. Bought by accounts outside the team, from their own wallets: a tester from the hackathon Discord (account 19760), <a href="https://ccdexplorer.io/testnet/transaction/521260c308b99168ca089038aad7d19da3e7de2785c7a218acc05f06bff5d8ed" target="_blank" rel="noopener">payment</a>, settled by our own facilitator, which paid the fee from our account 19719; and a friend of the developer new to Concordium (19836), <a href="https://ccdexplorer.io/testnet/transaction/1f904fb3fbeac7c77891d535c77aec585059447d438a3bd6a9953b8b5b3b4af1" target="_blank" rel="noopener">first payment</a> and, on 27 Nov, <a href="https://ccdexplorer.io/testnet/transaction/b064e4565fce7f5d55d4f75baf4971567a564662e6cea306a2d8731488dd6241" target="_blank" rel="noopener">another</a> whose buyer check the seller <a href="https://ccdexplorer.io/testnet/transaction/e630b2945f514ba6960ba759760e4f4cee43fcdf55814127c36bfc0d36c73d39" target="_blank" rel="noopener">recorded on-chain</a>; on 30 Nov he also bought through the escrow from his browser wallet at <a href="/buy">/buy</a> (<a href="https://ccdexplorer.io/testnet/transaction/d839a0e19041fbecfc37fe2aa7f65eb319105764c8f761a7561ea72ac666cd43" target="_blank" rel="noopener">pay</a>, <a href="https://ccdexplorer.io/testnet/transaction/d5f37ed59d7e8b0ee64f9e11a6c33f0cb56c21750e3c136bec2bbbeeb92a463a" target="_blank" rel="noopener">release</a>, both signed by him). And on 29 Nov another hackathon team, x402 Doctor, bought one call with our published guard in front of its own client (<a href="https://ccdexplorer.io/testnet/transaction/b5900b5944f31e505d4f7a4f3ddaac7b0a7f4761e4f0b3aedef2c52774b2982f" target="_blank" rel="noopener">payment</a>) and posted its seller check of this site as <a href="https://github.com/jiahaoc040-ai/veriflow/issues/21" target="_blank" rel="noopener">issue #21</a>. Three outside buyers of the call (four outside accounts counting OpenTab's paid check, above) is not demand, and we do not claim it.</p></details>
   </div>
 
   <div class="card try" id="escrowDemo" hidden>
@@ -373,6 +373,20 @@
     return () => clearInterval(id);
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Try 1, 2 and 3 share one demo buyer, so one runs at a time. A press while another run is going (often the
+  // visitor's own other button) waits its turn instead of failing; up to 2 minutes, with a note on the button
+  async function postWhenFree(path, body, btn) {
+    const t0 = Date.now();
+    for (;;) {
+      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body });
+      if (r.status !== 429 || Date.now() - t0 > 120_000) { if (btn) btn._note = ""; return r; }
+      let j = {};
+      try { j = await r.clone().json(); } catch (e) { /* not ours */ }
+      if (j.error !== "busy") return r;
+      if (btn) btn._note = "waiting for the other demo run to finish";
+      await sleep(5000);
+    }
+  }
   // The first button starts the pre-filled purchase, not just a scroll
   document.addEventListener("click", (ev) => {
     const t = ev.target.closest("#heroBuy, .seeRefuse");
@@ -411,12 +425,12 @@
   const syncLeft = (n) => { $("demoLeft").textContent = `(${n} demo purchases left today, UTC.)`; $("pcLeft").textContent = `(Shares the demo's daily budget: ${n} left today, UTC.)`; };
   // A button that runs a ~30 s flow says so while it runs
   // While a button runs it shows the seconds so far, so a long wait reads as progress
-  const busy = (b, on, text = "Running… (about 30 s)") => {
+  const busy = (b, on, text = "Running… (30–60 s)") => {
     if (!b) return;
     clearInterval(b._tick);
     if (on) {
       b.dataset.label = b.textContent; const t0 = Date.now(); b.textContent = text;
-      b._tick = setInterval(() => (b.textContent = `${text} · ${Math.round((Date.now() - t0) / 1000)} s`), 1000);
+      b._tick = setInterval(() => (b.textContent = `${text}${b._note ? ` · ${b._note}` : ""} · ${Math.round((Date.now() - t0) / 1000)} s`), 1000);
     } else if (b.dataset.label) b.textContent = b.dataset.label;
     b.disabled = on;
   };
@@ -438,7 +452,7 @@
       const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
       let j;
       try {
-        const r = await fetch("/demo/buy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asset, nonce }) });
+        const r = await postWhenFree("/demo/buy", JSON.stringify({ asset, nonce }), b);
         j = await readJson(r);
         if (!r.ok) { stopTicker(); out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       } catch (netErr) {
@@ -518,7 +532,7 @@
       [17, "Collecting the signal: the seller reads the escrow back from the contract before handing it over"],
     ]);
     try {
-      let r = await fetch("/demo/escrow", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      let r = await postWhenFree("/demo/escrow", "{}", $("escrowGo"));
       // A testnet node that did not answer in time: try once more by itself before asking the visitor
       if (r.status === 502) { await sleep(3000); r = await fetch("/demo/escrow", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); }
       stopTicker();
@@ -602,10 +616,10 @@
           $("guardOut").innerHTML =
             `<p class="summary ${j.ok ? "ok" : "bad"}">${j.ok ? "✅ Would pay: every check passes." : "🛑 " + failedLine(j.checks, j.summary)}</p>` +
             (j.ok ? "" : `<p class="small muted">A refusal is not a claim of fraud: it means a paying agent could not confirm this payment on Concordium, and says which check to fix.</p>`) +
-            (j.issue ? `<p class="small">We told this team, with the fix: <a href="${esc(j.issue)}" target="_blank" rel="noopener">${esc(j.issue.replace("https://github.com/", ""))}</a></p>` : "") +
+            (j.issue ? `<p class="small">${j.ok ? "We told this team its result" : "We told this team, with the fix"}: <a href="${esc(j.issue)}" target="_blank" rel="noopener">${esc(j.issue.replace("https://github.com/", ""))}</a></p>` : "") +
             (j.who === "the URL you pasted" ? `<p class="small muted">${j.preset ? `Same seller as the “${esc(j.preset.name)}” button above.` : "Not one of the buttons above: your own URL, checked live."} Free, up to 6 checks a minute per visitor. <a href="?check=${encodeURIComponent(j.url)}&amp;net=${esc(j.network)}#guardCard">Link to rerun this check</a></p>` : "") +
             `<p class="small muted">${j.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${esc(j.name)} · ${esc(j.who)} ${j.asks && j.asks.payTo ? ` · asks for ${fmtAsk(j.asks)} to <span class="mono">${esc(String(j.asks.payTo).slice(0, 14))}…</span>` : ""} · checked ${esc(j.checked_at)}</p>` +
-            `<details><summary class="small muted">The ${j.checks.length} checks (${passed} passed${j.ok ? "" : `, ${j.checks.length - passed} failed`})</summary><ul class="checks">${j.checks.map((c) => step(c.ok, c.name, c.detail)).join("")}</ul></details>` +
+            `<details><summary class="small muted">The ${j.checks.length} checks (${passed} passed${j.ok ? "" : `, ${j.checks.length - passed} failed`})${j.checks.length > 5 ? ": the 5 core checks plus vet402's optional delivery record (testnet; only a proven non-delivery blocks)" : ""}</summary><ul class="checks">${j.checks.map((c) => step(c.ok, c.name, c.detail)).join("")}</ul></details>` +
             (j.network === "mainnet" && j.asks && String(j.asks.network || "").startsWith("eip155:")
               ? `<p class="small muted">This seller is paid on Base (${esc(j.asks.network)}${j.asks.asset && /^0x833589/i.test(j.asks.asset) ? `, ${Number(j.asks.amount) / 1e6} USDC` : ""}). A Base address cannot be an <span class="mono">agentWallet</span>, so the last check is that this key is bound to the agent's owner in CIS-8. Mainnet registries read: <a href="https://ccdexplorer.io/mainnet/contract/10082/0" target="_blank" rel="noopener">Agent Registry &lt;10082,0&gt;</a> · <a href="https://ccdexplorer.io/mainnet/contract/10081/0" target="_blank" rel="noopener">CIS-8 &lt;10081,0&gt;</a>.</p>`
               : "");
@@ -646,7 +660,7 @@
     const out = $("pcOut");
     if (!/^https:\/\//.test(url)) { out.innerHTML = '<p class="bad">Paste an https URL.</p>'; return; }
     busy($("pcGo"), true, "Running… (45–90 s: the payment finalizes on testnet)");
-    document.querySelector(".pcrow").scrollIntoView({ behavior: "smooth", block: "start" });
+    ($("paidCheck") || document.querySelector(".pcrow")).scrollIntoView({ behavior: "smooth", block: "start" });
     const stopTicker = ticker(out, [
       [0, "Agent #1478 asks this site for GET /check and gets HTTP 402"],
       [3, "Checking this site on Concordium before signing: Agent Registry, badge, Agent Card hash, payTo"],
@@ -654,7 +668,7 @@
       [26, "Waiting for the payment to finalize, then for the seller's on-chain delivery record"],
     ]);
     try {
-      const r = await fetch("/demo/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, network }) }).finally(stopTicker);
+      const r = await postWhenFree("/demo/check", JSON.stringify({ url, network }), $("pcGo")).finally(stopTicker);
       const j = await readJson(r);
       if (!r.ok) { out.innerHTML = `<p class="bad">${esc(j.message || j.error || ("HTTP " + r.status))}</p>`; return; }
       const ours = j.seller_check ? `<details><summary class="small muted">Before paying for the check, our buyer also checked the seller of the check itself, this site (VeriFlow, agent #${esc(j.seller_check.agent || "1313")}): ${j.seller_check.ok ? "passed" : "failed"}</summary><ul class="checks">${j.seller_check.checks.map((c) => step(infoOnly(c) ? "info" : c.ok, c.name, c.detail)).join("")}</ul></details>` : "";

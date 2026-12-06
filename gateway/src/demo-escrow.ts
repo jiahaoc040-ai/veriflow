@@ -98,7 +98,7 @@ export function escrowDemoRouter(o: EscrowDemoOptions) {
 
   r.post("/demo/escrow", async (req, res) => {
     if (!req.is("application/json") || req.get("sec-fetch-site") === "cross-site") return res.status(403).json({ error: "same_origin_json_only" });
-    if (o.lock.busy) return res.status(429).json({ error: "busy", message: "Another visitor's demo is running. Try again in a few seconds." });
+    if (o.lock.busy) return res.status(429).json({ error: "busy", message: "Another demo run is using the shared demo buyer (Try 1, 2 and 3 run one at a time; it may be your own). Try again in a minute." });
     const key = (o.ipOf ?? ((q) => q.ip ?? "unknown"))(req);
     if (!perIp.take(key)) { const rp = await replay("per_ip_limit"); if (rp) return res.json(rp); return res.status(429).json({ error: "per_ip_limit", message: `At most ${ipLimit} escrow demos per hour per visitor.`, retry_after_s: perIp.retryAfterSec(key) }); }
     o.lock.busy = true;

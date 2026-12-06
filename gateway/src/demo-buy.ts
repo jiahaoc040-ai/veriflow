@@ -179,7 +179,7 @@ export function demoBuyRouter(o: DemoOptions) {
     if (!req.is("application/json") || req.get("sec-fetch-site") === "cross-site") return res.status(403).json({ error: "same_origin_json_only" });
     const asset = String(req.body?.asset ?? "").toUpperCase();
     if (asset !== "BTC" && asset !== "ETH") return res.status(400).json({ error: "asset must be BTC or ETH" });
-    if (lock.busy) return res.status(429).json({ error: "busy", message: "Another visitor's purchase is running. Try again in a few seconds." });
+    if (lock.busy) return res.status(429).json({ error: "busy", message: "Another demo run is using the shared demo buyer (Try 1, 2 and 3 run one at a time; it may be your own). Try again in a minute." });
     const key = (o.ipOf ?? ((q) => q.ip ?? "unknown"))(req);
     if (!perIp.take(key)) { const rp = await replay("per_ip_limit", asset); if (rp) return res.json(rp); return res.status(429).json({ error: "per_ip_limit", message: `At most ${ipLimit} demo purchases per hour per visitor.`, retry_after_s: perIp.retryAfterSec(key) }); }
     lock.busy = true;
@@ -249,7 +249,7 @@ export function demoBuyRouter(o: DemoOptions) {
     const url = String(req.body?.url ?? "").trim();
     const network = req.body?.network === "mainnet" ? "mainnet" : "testnet";
     if (!/^https:\/\/[^\s]+$/.test(url) || url.length > 2048) return res.status(400).json({ error: "bad_url", message: "Paste the seller's paid https URL (the one that answers HTTP 402)." });
-    if (lock.busy) return res.status(429).json({ error: "busy", message: "Another visitor's purchase is running. Try again in a few seconds." });
+    if (lock.busy) return res.status(429).json({ error: "busy", message: "Another demo run is using the shared demo buyer (Try 1, 2 and 3 run one at a time; it may be your own). Try again in a minute." });
     const key = (o.ipOf ?? ((q) => q.ip ?? "unknown"))(req);
     if (!perIp.take(key)) return res.status(429).json({ error: "per_ip_limit", message: `At most ${ipLimit} demo purchases per hour per visitor.`, retry_after_s: perIp.retryAfterSec(key) });
     lock.busy = true;

@@ -1,6 +1,6 @@
 # Try VeriFlow yourself
 
-**The record so far** (scored by a public workflow, scheduled every 6 hours and in practice about daily: [latest report](https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/latest.json), [every run](https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2/history)). As of 2026-12-05 08:29 UTC: integrity 26/26 required commits and 12/12 reveals due, no failures. Performance, 6 scored days (each day's BTC and ETH calls held 7 days): all 12 calls were `RISK_OFF` and the labels have never switched, so the signal's mean 7-day return is 0, against −6.1644% for always holding and 0 for always out. Calls that never change cannot be told apart from a constant, and the report says so itself; overlapping 7-day windows of two assets that move together are far fewer independent observations than they look.
+**The record so far** (scored by a public workflow, scheduled every 6 hours and in practice about daily: [latest report](https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/latest.json), [every run](https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/score-v2/history)). As of 2026-12-06 08:14 UTC: integrity 28/28 required commits and 14/14 reveals due, no failures. Performance, 7 scored days (each day's BTC and ETH calls held 7 days): all 14 calls were `RISK_OFF` and the labels have never switched, so the signal's mean 7-day return is 0, against −8.6212% for always holding and 0 for always out. Calls that never change cannot be told apart from a constant, and the report says so itself; overlapping 7-day windows of two assets that move together are far fewer independent observations than they look.
 
 **First reveals, 2026-11-29 08:31 UTC.** The calls committed on 2026-11-22 for 2026-11-21 are now public on `<13115,0>`, seven days after their commits: BTC `RISK_OFF` (momentum_e6 −260395) [`cc40300d…`](https://ccdexplorer.io/testnet/transaction/cc40300d71c0e889890140a34d3f8936907b0f66afb9482aa18ac5eb32c71be2), ETH `RISK_OFF` (momentum_e6 −294462) [`d23635e7…`](https://ccdexplorer.io/testnet/transaction/d23635e7a633b15c696bee30c08f2aa84eb9ba0e651938c00ac0aa18f1668ddb). Each reveal's text hashes to the commitment made a week earlier, and the contract checked the label against the sign of `momentum_e6`. The first score followed on 2026-11-30 ([report](https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/score-v2/history/2026-11-30T002108.633Z.json)).
 
@@ -142,7 +142,7 @@ To check the first two rows yourself:
 
 The payment page for `935bc182…` shows 1 CCD from 19528 to 19394, with fees paid by 19719. It does not name the call it paid for; the buyer receives the string in the HTTP response, which is why Path A has to trust this page for it, and Path B does not.
 
-The README's "latest purchase" sections describe later purchases (BTC calls for the 2026-11-23 and 2026-11-24 closes). Any of them works; this page uses the earliest.
+Later purchases (for example the BTC calls for the 2026-11-23 and 2026-11-24 closes, in [JUDGES.md](JUDGES.md)) can be checked the same way; this page uses the earliest.
 
 ### What Path A shows, and what it does not
 
@@ -153,7 +153,7 @@ The README's "latest purchase" sections describe later purchases (BTC calls for 
 - its label follows the rule;
 - the scoring rule was fixed before the first call.
 
-When the call is revealed (from 2026-11-29 08:03, by anyone), the contract accepts only text that hashes to `10cb3dc2…`.
+Its reveal (open to anyone from 2026-11-29 08:03, and done) had to be text that hashes to `10cb3dc2…`; the contract accepts nothing else.
 
 **It does not show that the call is right.** The rule is public and carries no edge.
 
@@ -161,7 +161,7 @@ The scoring rule measures each call over the 7 days after it is committed:
 - from the close of the commit's day (the candle opening 2026-11-22);
 - to the close 7 days later (the candle opening 2026-11-29, which closes 2026-11-30 00:00).
 
-It publishes the mean 7-day return of the calls against always-on and always-off. It never publishes a hit rate. The first number can appear after 2026-11-30 00:00 in the `score-v2` workflow's run summary, and only if no day has failed.
+It publishes the mean 7-day return of the calls against always-on and always-off. It never publishes a hit rate. The first number was published on 2026-11-30, after that close; a number is published only if no day has failed. The current one is at the top of this page.
 
 ## Path B: buy a call yourself (about 30 minutes, testnet)
 

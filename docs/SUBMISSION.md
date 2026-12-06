@@ -14,13 +14,13 @@ Scored on: Technical Implementation 30%, Usefulness / Viability 25%, Creativity 
 
 **VeriFlow: the trust layer for AI agents that pay each other on Concordium.**
 
-**Know who your AI agent pays.** Before an agent pays an x402 seller, nothing in the payment tells it whether the wallet in `payTo` is that seller's own. Of the 8 live x402 sellers from other hackathon teams that we could find and check without paying, 4 could not be confirmed on Concordium, each because of a fixable setup gap ([table](https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md)). Our outside users so far are one other team (x402 Doctor), a friend of the developer and a single tester from the hackathon Discord; all other use is our own.
+**Know who your AI agent pays.** Before an agent pays an x402 seller, nothing in the payment tells it whether the wallet in `payTo` is that seller's own. Of the 8 live x402 sellers from other hackathon teams that we could find and check without paying, 4 could not be confirmed on Concordium, each because of a fixable setup gap ([table](https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md)). Outside use so far: four accounts that are not ours, two of them other teams (OpenTab and x402 Doctor), plus a friend of the developer and a tester from the hackathon Discord; all other use is our own.
 
 In more detail: anyone can copy an honest agent's name, Agent Card and badge and put their own wallet in `payTo`, and a stock x402 client pays it. The seller cannot tell who is buying, and nobody can show that what was sold was not changed afterwards.
 
 One story, in three steps:
 
-- **Before paying: check the seller.** Five checks, read from a Concordium node (testnet or mainnet): (1) the seller advertises a Verified by Concordium badge; (2) its agent is registered and Active in the CIS-8004 Agent Registry; (3) the official badge check passes; (4) its Agent Card is unchanged since its hash was pinned on-chain; (5) `payTo` is that agent's own on-chain wallet (for a Base payout, a key bound to its owner in CIS-8). Free and self-hosted: the npm guard `concordium-x402-guard` wraps the `@x402/fetch` client an agent already has and refuses before it signs; also a GitHub Action, a hosted MCP tool, and Try 4 on the site (paste any seller). **Sold as an x402 resource:** `GET /check?url=<seller>` (1 testnet CCD) is for agents that run no Concordium node or SDK, or that need an independent receipt: after each paid check the seller registers on-chain the payment and the SHA-256 of the exact verdict, so the verdict can be shown later and cannot be changed.
+- **Before paying: check the seller.** Five checks, read from a Concordium node (testnet or mainnet): (1) the seller advertises a Verified by Concordium badge; (2) its agent is registered and Active in the CIS-8004 Agent Registry; (3) the official badge check passes; (4) its Agent Card is unchanged since its hash was pinned on-chain; (5) `payTo` is that agent's own on-chain wallet (for a Base payout, a key bound to its owner in CIS-8). On testnet the site also shows an optional sixth line from another team, vet402's record of whether the seller delivered when it was paid; only a proven non-delivery blocks, so some results list 6 checks and some 5. Free and self-hosted: the npm guard `concordium-x402-guard` wraps the `@x402/fetch` client an agent already has and refuses before it signs; also a GitHub Action, a hosted MCP tool, and Try 4 on the site (paste any seller). **Sold as an x402 resource:** `GET /check?url=<seller>` (1 testnet CCD) is for agents that run no Concordium node or SDK, or that need an independent receipt: after each paid check the seller registers on-chain the payment and the SHA-256 of the exact verdict, so the verdict can be shown later and cannot be changed.
 - **At payment: both sides, enforced on-chain.** `concordium-x402-seller` re-checks the buyer's Verify & Access zero-knowledge proof (18+, not resident in a restricted country, nothing else revealed) before every payment settles, and records that re-check on-chain. Our escrow contract `veriflow_escrow` calls the Agent Registry itself when the money comes in and again at payout, and pays only the wallet the registry named (verifiable build).
 - **After: nothing can be rewritten.** Each paid check leaves its delivery record. Our reference seller, which exists so this whole flow runs end to end, sells a daily BTC/ETH call committed to our contract before its outcome, under a scoring rule registered before the first commit; a public workflow reveals and scores the calls.
 
@@ -30,7 +30,7 @@ One story, in three steps:
 
 **What is original here:** selling the pre-payment check as an x402 resource with an on-chain record of each verdict; a payout contract that reads the Agent Registry inside the payment rather than trusting a server; and a per-payment zero-knowledge re-check of the buyer, recorded on-chain. The repository's first commit is from 17 Nov 2026, during the hackathon; the history is public.
 
-**What is not done:** everything we run is on testnet; on mainnet we only read (the checks above run against mainnet agents). The reference call is a worked example: 6 scored days (as of 5 Dec), every call `RISK_OFF`, no edge. Contract v2 shows "Unverifiable" on CCDExplorer (built before we used the verifiable-build image; CI rebuilds it and checks the module hash); the escrow is Verified.
+**What is not done:** everything we run is on testnet; on mainnet we only read (the checks above run against mainnet agents). The reference call is a worked example: 7 scored days (as of 6 Dec), every call `RISK_OFF`, no edge. Contract v2 shows "Unverifiable" on CCDExplorer (built before we used the verifiable-build image; CI rebuilds it and checks the module hash); the escrow is Verified.
 
 **Team:** Chia-Hao Chen (solo).
 
@@ -50,7 +50,7 @@ https://youtu.be/YTOxGQa3VK4 (1:12)
 
 https://veriflow-yrhp.onrender.com
 
-Press **"Try the product: buy a seller check"**, then **Buy this check** (pre-filled with x402 Doctor on mainnet). No wallet needed: our demo buyer pays testnet CCD. With your own Concordium Browser Wallet: https://veriflow-yrhp.onrender.com/buy
+Press **"1 · Buy a seller check now"** (one press starts it; 45–90 s; it checks x402 Doctor on mainnet). No wallet needed: our demo buyer pays testnet CCD. With your own Concordium Browser Wallet: https://veriflow-yrhp.onrender.com/buy
 
 ## 5. Concordium components
 
