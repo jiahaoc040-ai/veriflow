@@ -491,7 +491,7 @@ async function forward(path: string, res: express.Response, paid: boolean) {
     });
     res.status(r.status).type("application/json").send(await r.text());
   } catch (e) {
-    console.error(`API ${path}:`, e);
+    console.error("API %s: %s", JSON.stringify(path), e instanceof Error ? e.message : String(e));
     res.status(502).json({ error: "api_unreachable" });
   }
 }

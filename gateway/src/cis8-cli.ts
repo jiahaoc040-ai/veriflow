@@ -6,7 +6,7 @@
  * EVM_NAMESPACE defaults to eip155:84532 (Base Sepolia)
  */
 import "./env-file.js";
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { AccountAddress, BlockHash } from "@concordium/web-sdk";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { recoverMessageAddress } from "viem";
@@ -26,11 +26,16 @@ async function main() {
 
   if (cmd === "keygen") {
     const p = keyPath(name);
-    if (existsSync(p)) throw new Error(`${p} already exists; refusing to overwrite`);
     const privateKey = generatePrivateKey();
     const acct = privateKeyToAccount(privateKey);
     mkdirSync("keys", { recursive: true });
-    writeFileSync(p, JSON.stringify({ address: acct.address, publicKey: acct.publicKey, privateKey }, null, 2) + "\n", { mode: 0o600 });
+    // flag "wx": created only if it does not exist (no check-then-write race); never overwrites a key
+    try {
+      writeFileSync(p, JSON.stringify({ address: acct.address, publicKey: acct.publicKey, privateKey }, null, 2) + "\n", { mode: 0o600, flag: "wx" });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new Error(`${p} already exists; refusing to overwrite`);
+      throw e;
+    }
     console.log(`✅ ${p}\naddress:    ${acct.address}\npublic key: ${acct.publicKey}\n(the private key stays in the file; never share it)`);
     return;
   }
