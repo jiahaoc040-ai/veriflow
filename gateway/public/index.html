@@ -152,7 +152,7 @@
     <a class="badge" href="/verify">Buyer verification (Verify &amp; Access V1)</a>
     <a class="badge" id="badge" href="https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9UWYKh54TD2MUJDfqC" target="_blank" rel="noopener">Verified by Concordium · agent #1313</a>
     <a class="badge" href="https://ccdexplorer.io/testnet/contract/13115/0" target="_blank" rel="noopener">Contract &lt;13115,0&gt; on CCDExplorer</a>
-    <a class="badge" href="https://github.com/jiahaoc040-ai/veriflow/actions/runs/46029932263" target="_blank" rel="noopener">CI rebuilds its source to the deployed module 08e3b49e…</a>
+    <a class="badge" href="https://github.com/jiahaoc040-ai/veriflow/actions/workflows/contract.yml?query=branch%3Amain" target="_blank" rel="noopener">CI rebuilds its source to the deployed module 08e3b49e…</a>
     <a class="badge" href="https://ccdexplorer.io/testnet/contract/13171/0" target="_blank" rel="noopener">Escrow &lt;13171,0&gt;: Verified build</a>
   </div>
 
@@ -268,7 +268,7 @@
 
   function render(checks, note) {
     const all = checks.every((c) => c.ok);
-    return `<ul class="checks">${checks.map((c) => `<li class="${c.ok ? "ok" : "bad"}">${c.ok ? "✅" : "❌"} ${esc(c.name)} <span class="muted mono">${esc(String(c.detail).slice(0, 80))}</span></li>`).join("")}</ul>
+    return `<ul class="checks">${checks.map((c) => `<li class="${c.ok ? "ok" : "bad"}">${c.ok ? "✅" : "❌"} ${esc(c.ok ? c.name : failedName(c.name))} <span class="muted mono">${esc(String(c.detail).slice(0, 80))}</span></li>`).join("")}</ul>
       <p class="verdict ${all ? "ok" : "bad"}">${!all ? "Does not match the on-chain record." : checks.some((c) => /content hashes/.test(c.name)) ? "Verified: committed on-chain before the outcome, content unchanged." : "Verified: committed on-chain before the outcome. The content itself is checked once it is revealed, 7 days after the call."}</p>${note ? `<p class="muted small">${esc(note)}</p>` : ""}`;
   }
 
@@ -485,7 +485,7 @@
       lines.push(j.canonical ? `<li class="ok">✅ Received the call: <span class="mono">${esc(j.canonical)}</span></li>` : `<li class="muted">The call's text is not shown in a replay (it stays paid until its reveal); its commitment is <span class="mono">${esc(String(j.commitment).slice(0, 16))}…</span></li>`); show(); await sleep(350);
       lines.push(`<li class="muted">Now your browser checks it: SHA-256 of the call, the commit transaction on Concordium, and when it was committed…</li>`); show();
       let onchain = null;
-      for (let i = 0; i < 3 && !onchain; i++) { try { onchain = await get(`/onchain/${j.anchor_tx}`); } catch (e) { await sleep(1500 * (i + 1)); } }
+      for (let i = 0; i < 10 && !onchain; i++) { try { onchain = await get(`/onchain/${j.anchor_tx}`); } catch (e) { await sleep(3000); } }
       if (!onchain) {
         // The purchase is done and paid; only the browser's own re-read of the commitment did not get through a node
         out.innerHTML = `<p class="summary ok">✅ Bought: the seller passed every check before we signed, we paid 1 testnet CCD (${txa(j.payment_tx, "payment")}).${gotLine(j.canonical)}</p><p class="small muted">Your browser could not reach a Concordium node just now to re-check the commitment itself; open the <a href="${esc(j.commit_tx_url)}" target="_blank" rel="noopener">commit transaction</a>, or press Verify on that day's row below in a minute.</p><details><summary class="small muted">Every step</summary><ul class="checks">${lines.join("")}</ul></details>`;
@@ -575,7 +575,8 @@
       if (!banner) { banner = proof; show(); }
       if (j.left_today !== null && j.left_today !== undefined) $("escrowLeft").textContent = `(${j.left_today} escrow demos left today, UTC.)`;
     } catch (e) {
-      out.innerHTML = `<p class="bad">${esc(e.message)}</p>`;
+      stopTicker();
+      out.innerHTML = `<p class="bad">The connection to this site dropped while the escrow demo ran (${esc(e.message)}). It may still have finished on-chain: see the <a href="https://ccdexplorer.io/testnet/contract/13171/0" target="_blank" rel="noopener">escrow contract's latest transactions</a>, or press the button again in a minute.</p>`;
     } finally {
       busy($("escrowGo"), false);
     }
@@ -629,16 +630,14 @@
             (j.issue ? `<p class="small">${j.ok ? "We told this team its result" : "We told this team, with the fix"}: <a href="${esc(j.issue)}" target="_blank" rel="noopener">${esc(j.issue.replace("https://github.com/", ""))}</a></p>` : "") +
             (j.who === "the URL you pasted" ? `<p class="small muted">${j.preset ? `Same seller as the “${esc(j.preset.name)}” button above.` : "Not one of the buttons above: your own URL, checked live."} Free, up to 6 checks a minute per visitor. <a href="?check=${encodeURIComponent(j.url)}&amp;net=${esc(j.network)}#guardCard">Link to rerun this check</a></p>` : "") +
             `<p class="small muted">${j.network === "mainnet" ? '<b class="ok">Concordium mainnet</b> · ' : ""}${esc(j.name)} · ${esc(j.who)} ${j.asks && j.asks.payTo ? ` · asks for ${fmtAsk(j.asks)} to <span class="mono">${esc(String(j.asks.payTo).slice(0, 14))}…</span>` : ""} · checked ${esc(j.checked_at)}</p>` +
-            `<details><summary class="small muted">The ${j.checks.length} checks (${passed} passed${j.ok ? "" : `, ${j.checks.length - passed} failed`})${j.checks.length > 5 ? ": the 5 core checks plus vet402's optional delivery record (testnet; only a proven non-delivery blocks)" : ""}</summary><ul class="checks">${j.checks.map((c) => step(c.ok, c.name, c.detail)).join("")}</ul></details>` +
+            `<details><summary class="small muted">The ${j.checks.length} checks (${passed} passed${j.ok ? "" : `, ${j.checks.length - passed} failed`})${j.checks.length > 5 ? ": the 5 core checks plus vet402's optional delivery record (testnet; only a proven non-delivery blocks)" : ""}</summary><ul class="checks">${j.checks.map((c) => step(c.ok, c.ok ? c.name : failedName(c.name), c.detail)).join("")}</ul></details>` +
             (j.network === "mainnet" && j.asks && String(j.asks.network || "").startsWith("eip155:")
               ? `<p class="small muted">This seller is paid on Base (${esc(j.asks.network)}${j.asks.asset && /^0x833589/i.test(j.asks.asset) ? `, ${Number(j.asks.amount) / 1e6} USDC` : ""}). A Base address cannot be an <span class="mono">agentWallet</span>, so the last check is that this key is bound to the agent's owner in CIS-8. Mainnet registries read: <a href="https://ccdexplorer.io/mainnet/contract/10082/0" target="_blank" rel="noopener">Agent Registry &lt;10082,0&gt;</a> · <a href="https://ccdexplorer.io/mainnet/contract/10081/0" target="_blank" rel="noopener">CIS-8 &lt;10081,0&gt;</a>.</p>`
               : "");
   }
-  // "payTo is the agent's on-chain wallet" is the check's name, a statement that held for a passing seller: say it failed
-  function failedLine(checks, summary) {
-    const f = (checks || []).find((c) => !c.ok);
-    if (!f) return "Would not pay: " + esc(String(summary || "").replace(/^refused to pay: /, ""));
-    const plain = {
+  // A check is named by what holds when it passes; when it fails, say the opposite plainly
+  function failedName(name) {
+    return ({
       "seller advertises a Verified by Concordium badge": "the seller advertises no Verified by Concordium badge",
       "registered and Active in the CIS-8004 Agent Registry": "the agent is not registered and Active in the CIS-8004 Agent Registry",
       "official badge check passes (identity-verified owner)": "the official badge check fails",
@@ -648,7 +647,13 @@
       "payment is on the network the guard checks": "the seller asks to be paid on another network than the one checked (for a mainnet seller, choose mainnet)",
       "payment scheme is exact (all of the amount goes to payTo)": "the payment scheme is not exact",
       "402 names an agent on this network's registry": "the 402 names no agent in this network's registry",
-    }[f.name] || `failed check: ${f.name}`;
+    })[name] || `failed: ${name}`;
+  }
+  // "payTo is the agent's on-chain wallet" is the check's name, a statement that held for a passing seller: say it failed
+  function failedLine(checks, summary) {
+    const f = (checks || []).find((c) => !c.ok);
+    if (!f) return "Would not pay: " + esc(String(summary || "").replace(/^refused to pay: /, ""));
+    const plain = failedName(f.name);
     return `Would not pay: ${esc(plain)}. <span class="muted mono">${esc(String(f.detail || "").slice(0, 200))}</span>`;
   }
   guardPresets();
