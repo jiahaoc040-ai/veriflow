@@ -30,7 +30,7 @@ One story, in three steps:
 
 **What is original here:** selling the pre-payment check as an x402 resource with an on-chain record of each verdict; a payout contract that reads the Agent Registry inside the payment rather than trusting a server; and a per-payment zero-knowledge re-check of the buyer, recorded on-chain. The repository's first commit is from 17 Nov 2026, during the hackathon; the history is public.
 
-**What is not done:** everything we run is on testnet; on mainnet we only read (the checks above run against mainnet agents). The reference call is a worked example with no edge: up to submission every call was `RISK_OFF` and the labels never switched; the public score report updates daily. Contract v2 shows "Unverifiable" on CCDExplorer (built before we used the verifiable-build image; CI rebuilds it and checks the module hash); the escrow is Verified.
+**What is not done:** everything we run is on testnet; on mainnet we only read (the checks above run against mainnet agents). The reference call is a worked example with no edge: every call scored up to submission was `RISK_OFF` and the labels never switched; the public score report updates daily. Contract v2 shows "Unverifiable" on CCDExplorer (built before we used the verifiable-build image; CI rebuilds it and checks the module hash); the escrow is Verified.
 
 **Team:** Chia-Hao Chen (solo).
 
