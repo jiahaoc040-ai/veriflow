@@ -177,7 +177,7 @@ h2{font-size:88px}
 <div class="deck-viewport"><main class="deck-stage" id="deckStage">
 <section class="slide active">
 <h1 class="reveal" style="position:absolute;left:140px;top:250px;width:960px">Know who your AI agent pays.</h1>
-<p class="lede reveal d1" style="position:absolute;left:144px;top:700px;width:860px">Before an agent signs an x402 payment, VeriFlow checks the seller on Concordium. At payment, the contract enforces it. Afterwards, nothing can be rewritten.</p>
+<p class="lede reveal d1" style="position:absolute;left:144px;top:700px;width:860px">Before an agent signs an x402 payment, VeriFlow checks the seller on Concordium. Paid through our escrow, the contract itself enforces it. Afterwards, nothing can be rewritten.</p>
 <div class="cap" style="left:144px;bottom:96px">VERIFLOW · CONCORDIUM TRUSTED AGENTS HACKATHON · CHIA-HAO CHEN</div>
 <div class="receipt torn reveal d2" style="right:170px;top:110px;width:600px;height:860px;transform:rotate(1.6deg)">
 <div class="c"><b>SELLER CHECK</b><br>x402 Doctor · agent #5120</div><div class="hr"></div>
@@ -220,7 +220,7 @@ h2{font-size:88px}
 <div class="cap reveal d3" style="left:860px;top:640px;width:920px">Live, 6 Dec: our demo buyer paid 1 testnet CCD for this check of x402 Doctor, a seller on Concordium <b>mainnet</b>.</div>
 <div class="cap reveal d3" style="left:860px;top:760px;width:920px;color:var(--ink);font-size:24px;line-height:1.6">Free and self-hosted as <b>npm concordium-x402-guard</b>, a GitHub Action and an MCP tool. Also sold as an x402 resource, <b>GET /check</b>.</div></section>
 <section class="slide">
-<div class="kicker">01 · Before paying</div><div class="pg">06</div>
+<div class="kicker">03 · After</div><div class="pg">06</div>
 <h2 class="reveal" style="position:absolute;left:140px;top:200px;width:1500px">The verdict you bought is the verdict on-chain.</h2>
 <div class="shot reveal d1" style="left:140px;top:470px;width:1640px"><img src="img/record.png" alt="Delivery record on Concordium; the browser's SHA-256 matches"></div>
 <p class="lede reveal d2" style="position:absolute;left:144px;top:760px;width:1500px">The seller registers the payment and the SHA-256 of the exact JSON it returned. Your browser hashes what it received and finds that hash in the record. A check that cannot be completed is not charged.</p></section>
@@ -249,7 +249,7 @@ h2{font-size:88px}
 <ol class="steps reveal d1" style="position:absolute;left:1200px;top:190px;width:580px;font-size:25px">
 <li><span class="n">1</span><span><b>Buy a seller check</b><br>45–90 s, verdict matched on-chain</span></li>
 <li><span class="n">2</span><span><b>An agent buys a call</b><br>30–60 s, both sides checked</span></li>
-<li><span class="n">3</span><span><b>Pay through the escrow</b><br>about 25 s, contract refuses 3 bad agents</span></li>
+<li><span class="n">3</span><span><b>Pay through the escrow</b><br>25–60 s, contract refuses 3 bad agents</span></li>
 <li><span class="n">4</span><span><b>Free check</b><br>paste any x402 seller, ≈5 s</span></li></ol></section>
 <section class="slide">
 <div class="kicker">Technical implementation</div><div class="pg">10</div>
