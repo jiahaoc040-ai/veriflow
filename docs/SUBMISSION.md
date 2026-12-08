@@ -52,7 +52,7 @@ https://ccdexplorer.io/testnet/contract/13171/0
 
 (The form asks for a CCDScan or CCDExplorer link: this is our escrow contract, verifiable build, whose transactions show the Agent Registry call inside each payment. The live site is in the Live Demo field below.)
 
-On the live site https://veriflow-yrhp.onrender.com, press **"1 · Buy a seller check now" (one press starts it; 45–90 s; it checks x402 Doctor on mainnet). No wallet needed: our demo buyer pays testnet CCD. With your own Concordium Browser Wallet: https://veriflow-yrhp.onrender.com/buy
+On the live site https://veriflow-yrhp.onrender.com, press **"1 · Buy a seller check now"** (one press starts it; 45–90 s; it checks x402 Doctor on mainnet). No wallet needed: our demo buyer pays testnet CCD. With your own Concordium Browser Wallet: https://veriflow-yrhp.onrender.com/buy
 
 ## 5. Concordium components
 
