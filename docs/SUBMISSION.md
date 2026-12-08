@@ -76,7 +76,7 @@ Already usable on mainnet: the guard, the GitHub Action and the hosted check rea
 1. Register our seller in the mainnet registry `<10082,0>` from a mainnet identity, get the badge, bind its wallet.
 2. Independent review of the escrow and commit contracts; redeploy both to mainnet as verifiable builds; register a new scoring rule before the first mainnet commit.
 3. Owner key on a hardware wallet; separate accounts for committing and recording, so no single server key does both.
-4. Settlement through a mainnet facilitator (we have asked whether Concordium will host one; otherwise ours, already in the repo), our own node, and an always-on host instead of a free one.
+4. Settlement through a mainnet facilitator (Concordium hosts the testnet one, which we use; we have not seen a mainnet one documented, so otherwise ours, already in the repo), our own node, and an always-on host instead of a free one.
 5. Price in a euro stablecoin PLT with real liquidity once one exists; CCD until then.
 6. Legal review before the first mainnet sale.
 
