@@ -14,7 +14,7 @@ Scored on: Technical Implementation 30%, Usefulness / Viability 25%, Creativity 
 
 **VeriFlow: the trust layer for AI agents that pay each other on Concordium.**
 
-**Know who your AI agent pays.** Before an agent pays an x402 seller, nothing in the payment tells it whether the wallet in `payTo` is that seller's own. Of the 8 live x402 sellers from other hackathon teams that we could find and check without paying, 4 could not be confirmed on Concordium, each because of a fixable setup gap ([table](https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md)). Outside use so far: four accounts that are not ours, two of them other teams (OpenTab and x402 Doctor), plus a friend of the developer and a tester from the hackathon Discord; all other use is our own.
+**Know who your AI agent pays.** Before an agent pays an x402 seller, nothing in the payment tells it whether the wallet in `payTo` is that seller's own. Of the 8 live x402 sellers from other hackathon teams that we could find and check without paying, 4 could not be confirmed on Concordium, each because of a fixable setup gap ([table](https://github.com/jiahaoc040-ai/veriflow/blob/main/docs/evidence/hackathon-sellers-2026-12-05.md)). Outside use so far: four accounts that are not ours, namely two other teams (OpenTab and x402 Doctor), a friend of the developer and a tester from the hackathon Discord; all other use is our own.
 
 In more detail: anyone can copy an honest agent's name, Agent Card and badge and put their own wallet in `payTo`, and a stock x402 client pays it. The seller cannot tell who is buying, and nobody can show that what was sold was not changed afterwards.
 
