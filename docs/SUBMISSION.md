@@ -44,7 +44,7 @@ https://github.com/jiahaoc040-ai/veriflow
 
 ## 3. Demo video
 
-https://youtu.be/YTOxGQa3VK4 (1:12)
+https://youtu.be/YTOxGQa3VK4 (72 seconds)
 
 ## 4. Testnet link
 
@@ -52,11 +52,11 @@ https://ccdexplorer.io/testnet/contract/13171/0
 
 (The form asks for a CCDScan or CCDExplorer link: this is our escrow contract, verifiable build, whose transactions show the Agent Registry call inside each payment. The live site is in the Live Demo field below.)
 
-On the live site https://veriflow-yrhp.onrender.com, press **"1 · Buy a seller check now"** (one press starts it; 45–90 s; it checks x402 Doctor on mainnet). No wallet needed: our demo buyer pays testnet CCD. With your own Concordium Browser Wallet: https://veriflow-yrhp.onrender.com/buy
+On the live site https://veriflow-yrhp.onrender.com, press **"1 · Buy a seller check now"**: it fills in x402 Doctor on mainnet and starts the check (if it only scrolls, press **Buy this check**); 45–90 s. No wallet needed: our demo buyer pays testnet CCD. With your own Concordium Browser Wallet: https://veriflow-yrhp.onrender.com/buy
 
 ## 5. Concordium components
 
-In the form's checklist, tick: Concordium ID / Verify and Access; Agent Registry & Verified by Concordium badge; x402 payments; Protocol-Level Tokens; Sponsored transactions; Agent Registry MCP server (our registry reads go through Concordium's hosted MCP); A2A (our agent's card points to a working A2A endpoint); Other (CIS-8, Rust contracts, register-data).
+In the form's checklist, tick: Concordium ID / Verify and Access; Agent Registry & Verified by Concordium badge; x402 payments; Protocol-Level Tokens; Sponsored transactions; Agent Registry MCP server (our registration and setAgentWallet transactions are built through Concordium's hosted Agent Registry MCP, which also resolves badges; the pre-payment reads come straight from a Concordium node); A2A (our agent's card points to a working A2A endpoint); Other (CIS-8, Rust contracts, register-data).
 
 - **CIS-8004 Agent Registry** (`<12802,0>` testnet, `<10082,0>` mainnet): read from a Concordium node before every payment (Active, owner, Agent Card hash, `agentWallet`); our seller agent #1313 bound its wallet with `setAgentWallet`, and our escrow calls `agentOf` inside its transactions.
 - **Verified by Concordium badge:** the official badge check is one of the five checks, and our agent #1313 has one.

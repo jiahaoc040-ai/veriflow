@@ -402,7 +402,7 @@
     if (a.querySelector("iframe")) return;
     ev.preventDefault();
     const f = document.createElement("iframe");
-    f.src = "https://www.youtube-nocookie.com/embed/YTOxGQa3VK4?autoplay=1&cc_load_policy=1&cc_lang_pref=en&rel=0";
+    f.src = "https://www.youtube-nocookie.com/embed/YTOxGQa3VK4?autoplay=1&rel=0";
     f.title = "VeriFlow demo video";
     f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     f.referrerPolicy = "strict-origin-when-cross-origin";
@@ -599,6 +599,8 @@
       $("guardButtons").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
         $("guardButtons").querySelectorAll("button").forEach((x) => { x.disabled = true; x.classList.toggle("primary", x === b); });
         $("guardOut").innerHTML = '<p class="muted">Calling the seller and reading Concordium…</p>';
+        const preset = guardList.find((p) => p.id === b.dataset.id);
+        if (preset) { $("guardUrl").value = preset.url; $("guardNet").value = preset.network; } // the form shows what was checked, on its network
         try {
           renderGuard(await get(`/guard/check/${encodeURIComponent(b.dataset.id)}`));
         } catch (e) {

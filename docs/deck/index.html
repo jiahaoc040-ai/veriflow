@@ -185,7 +185,7 @@ h2{font-size:88px}
 <div class="row"><span>registered, Active</span><span class="ok">PASS</span></div>
 <div class="row"><span>official badge</span><span class="ok">PASS</span></div>
 <div class="row"><span>card hash pinned</span><span class="ok">PASS</span></div>
-<div class="row"><span>payTo = agentWallet</span><span class="ok">PASS</span></div><div class="hr"></div>
+<div class="row"><span>payTo bound (CIS-8)</span><span class="ok">PASS</span></div><div class="hr"></div>
 <div class="row"><b>VERDICT</b><b class="ok">WOULD PAY</b></div>
 <div class="row"><span>record</span><span>on-chain</span></div><div class="hr"></div>
 <div class="c" style="font-size:20px;color:var(--muted)">sha-256 matches the delivery record</div>
@@ -220,17 +220,17 @@ h2{font-size:88px}
 <div class="cap reveal d3" style="left:860px;top:640px;width:920px">Live, 6 Dec: our demo buyer paid 1 testnet CCD for this check of x402 Doctor, a seller on Concordium <b>mainnet</b>.</div>
 <div class="cap reveal d3" style="left:860px;top:760px;width:920px;color:var(--ink);font-size:24px;line-height:1.6">Free and self-hosted as <b>npm concordium-x402-guard</b>, a GitHub Action and an MCP tool. Also sold as an x402 resource, <b>GET /check</b>.</div></section>
 <section class="slide">
-<div class="kicker">03 · After</div><div class="pg">06</div>
-<h2 class="reveal" style="position:absolute;left:140px;top:200px;width:1500px">The verdict you bought is the verdict on-chain.</h2>
-<div class="shot reveal d1" style="left:140px;top:470px;width:1640px"><img src="img/record.png" alt="Delivery record on Concordium; the browser's SHA-256 matches"></div>
-<p class="lede reveal d2" style="position:absolute;left:144px;top:760px;width:1500px">The seller registers the payment and the SHA-256 of the exact JSON it returned. Your browser hashes what it received and finds that hash in the record. A check that cannot be completed is not charged.</p></section>
-<section class="slide">
-<div class="kicker">02 · At payment</div><div class="pg">07</div>
+<div class="kicker">02 · At payment</div><div class="pg">06</div>
 <h2 class="reveal" style="position:absolute;left:140px;top:180px;width:700px">The contract decides, not our server.</h2>
 <p class="lede reveal d1" style="position:absolute;left:144px;top:480px;width:640px">Escrow <b>&lt;13171,0&gt;</b> calls the Agent Registry inside the payment and again at release, and pays only the wallet it recorded. Verifiable build.</p>
 <p class="lede reveal d1" style="position:absolute;left:144px;top:740px;width:640px">The other side: the seller re-checks the buyer’s <b>Verify &amp; Access</b> proof (18+, not restricted) at every payment.</p>
 <div class="shot reveal d2" style="left:880px;top:220px;width:900px"><img src="img/escrow.png" alt="Escrow: refused 3 invalid agents, then paid and released to the registered wallet"></div>
-<div class="cap reveal d3" style="left:880px;top:560px;width:900px">Live, 6 Dec: refused a revoked agent (−3), one with no wallet (−4) and one not registered (−2), then paid #1313’s registered wallet.</div></section>
+<div class="cap reveal d3" style="left:880px;top:560px;width:900px">Live, 6 Dec: the contract rejects a revoked agent (−3), one with no wallet (−4) and one not registered (−2), checked read-only, then pays #1313’s registered wallet. On-chain rejected payments: JUDGES.md.</div></section>
+<section class="slide">
+<div class="kicker">03 · After</div><div class="pg">07</div>
+<h2 class="reveal" style="position:absolute;left:140px;top:200px;width:1500px">The verdict you bought is the verdict on-chain.</h2>
+<div class="shot reveal d1" style="left:140px;top:470px;width:1640px"><img src="img/record.png" alt="Delivery record on Concordium; the browser's SHA-256 matches"></div>
+<p class="lede reveal d2" style="position:absolute;left:144px;top:760px;width:1500px">The seller registers the payment and the SHA-256 of the exact JSON it returned. Your browser hashes what it received and finds that hash in the record. A check that cannot be completed is not charged.</p></section>
 <section class="slide">
 <div class="kicker">03 · After</div><div class="pg">08</div>
 <h2 class="reveal" style="position:absolute;left:140px;top:200px;width:880px">Sold before the outcome. Scored after. Nothing edited.</h2>

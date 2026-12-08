@@ -33,7 +33,7 @@ Our own seller is the reference for the last two: it sells a BTC or ETH call, `R
 
 **First reveals, 2026-11-29 08:31 UTC.** The calls committed on 2026-11-22 for 2026-11-21 are now public on `<13115,0>`, seven days after their commits: BTC `RISK_OFF` (momentum_e6 −260395) [`cc40300d…`](https://ccdexplorer.io/testnet/transaction/cc40300d71c0e889890140a34d3f8936907b0f66afb9482aa18ac5eb32c71be2), ETH `RISK_OFF` (momentum_e6 −294462) [`d23635e7…`](https://ccdexplorer.io/testnet/transaction/d23635e7a633b15c696bee30c08f2aa84eb9ba0e651938c00ac0aa18f1668ddb). Each reveal's text hashes to the commitment made a week earlier, and the contract checked the label against the sign of `momentum_e6`. The first score followed on 2026-11-30 (above).
 
-**Demo video (1:12): <https://youtu.be/YTOxGQa3VK4>** · Live on testnet: <https://veriflow-yrhp.onrender.com> · Code (MIT): this repo
+**Demo video (72 seconds): <https://youtu.be/YTOxGQa3VK4>** · Live on testnet: <https://veriflow-yrhp.onrender.com> · Code (MIT): this repo
 
 ## Check it in 60 seconds
 
@@ -135,7 +135,7 @@ Plus, from #1478: one USDC purchase on Base, one payment of 1 `EUDemo` ([`2faa32
 
 We ran the buyer's pre-payment checks, read-only, over the whole **mainnet** Agent Registry `<10082,0>`, read from a Concordium node, twice: on 2026-11-25 (agents 1–5403) and on 2026-11-30 (agents 1–5598, the latest; [report](https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet), [code](gateway/src/census.ts)):
 
-- **Run of 30 Nov: 4,310 of 5,589 Active agents pass (77.1%), 1,279 fail, 1,125 of them with no wallet bound** ([report](https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/census/mainnet/history/2026-11-30T174540.531Z.json)). The weekly rerun on 7 Dec: 4,518 of 5,828 pass (77.5%), 1,310 fail ([latest](https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet)). The breakdown below is from the 25 Nov run.
+- **Run of 30 Nov: 4,310 of 5,589 Active agents pass (77.1%), 1,279 fail, 1,125 of them with no wallet bound** ([report](https://github.com/jiahaoc040-ai/veriflow/blob/score-reports/census/mainnet/history/2026-11-30T174540.531Z.json)). The weekly rerun on 7 Dec: 4,518 of 5,828 pass (77.5%), 1,310 fail ([latest](https://github.com/jiahaoc040-ai/veriflow/tree/score-reports/census/mainnet)). The first point below is from the 25 Nov run; the key and endpoint counts after it are from 30 Nov.
 - **About 1 in 4 Active agents (23.5%) failed on 25 Nov.** 4,124 of 5,393 (76.5%) have an on-chain `agentWallet` and an https Agent Card whose SHA-256 equals the on-chain hash. The other 1,269, each counted once: 1,114 have no wallet bound (634 of them also have a card that does not load); of those with a wallet, 31 cards do not load, 68 have no https card, and 56 cards no longer match their pinned hash. Passing is a low bar: all but one of the bound wallets are the owner's own account.
 - **Cross-chain identity is already common.** 2,716 Active agents (48.6%) link an external key; 2,225 are keys on other chains (Ethereum, NEAR, Solana, Fetch.ai, …), the other 491 are Concordium keys. All 2,716 are Active in CIS-8 under the agent's own owner (30 Nov run; none unreadable).
 - **Paid endpoints are rare.** 322 cards mention x402; one live x402 endpoint is reachable from a card URL (x402 Doctor, #5120, its Base key bound in CIS-8).
