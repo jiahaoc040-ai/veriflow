@@ -1,0 +1,53 @@
+{
+  "rule": "v2",
+  "contract": "<13115,0>",
+  "run_at": "2026-12-09T12:00:28.232Z",
+  "complete": true,
+  "problems": [],
+  "integrity": {
+    "window": [
+      "2026-11-21",
+      "2026-12-07"
+    ],
+    "commit": {
+      "numerator": 34,
+      "denominator": 34
+    },
+    "reveal": {
+      "numerator": 20,
+      "denominator": 20
+    },
+    "failures": []
+  },
+  "performance": {
+    "published": true,
+    "unit": "mean of overlapping 7-day returns (exit close / entry close − 1), not a daily return",
+    "scored_days": 10,
+    "risk_off_calls": 20,
+    "label_switches": {
+      "BTC": 0,
+      "ETH": 0
+    },
+    "mean_7d_return_signal": 0,
+    "mean_7d_return_always_on": -0.11274,
+    "mean_7d_return_always_off": 0,
+    "x_vs_always_on": 0.11274,
+    "x_vs_always_off": 0,
+    "pending_days": [
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+      "2026-12-07"
+    ],
+    "caveat": "7-day returns overlap and BTC and ETH move together; independent observations are far fewer than scored days. If the labels never switched, this cannot be told apart from a constant."
+  },
+  "valid_until": "2026-12-10T14:00:28.232Z",
+  "hashes": {
+    "spec": "6c862bfec9a427da83bd4cb1482e0a61f938e4c1fc54a07861ef36fb0a93b1c0",
+    "script": "babc11e585bfdd9e54e64832540d36669c1a1641446fb3bb3b5947922c4f6f88",
+    "data": "veriflow:scoring:v2:13115:08e3b49e4e6d0a11f1d2af4c6754537d695cfe19945b9b6d7fb5b8722f4df6cc:6c862bfec9a427da83bd4cb1482e0a61f938e4c1fc54a07861ef36fb0a93b1c0:babc11e585bfdd9e54e64832540d36669c1a1641446fb3bb3b5947922c4f6f88"
+  }
+}
