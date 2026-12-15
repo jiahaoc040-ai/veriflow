@@ -1,50 +1,50 @@
 {
   "rule": "v2",
   "contract": "<13115,0>",
-  "run_at": "2026-12-14T14:56:40.785Z",
+  "run_at": "2026-12-15T14:05:34.746Z",
   "complete": true,
   "problems": [],
   "integrity": {
     "window": [
       "2026-11-21",
-      "2026-12-12"
+      "2026-12-13"
     ],
     "commit": {
-      "numerator": 44,
-      "denominator": 44
+      "numerator": 46,
+      "denominator": 46
     },
     "reveal": {
-      "numerator": 30,
-      "denominator": 30
+      "numerator": 32,
+      "denominator": 32
     },
     "failures": []
   },
   "performance": {
     "published": true,
     "unit": "mean of overlapping 7-day returns (exit close / entry close − 1), not a daily return",
-    "scored_days": 15,
-    "risk_off_calls": 30,
+    "scored_days": 16,
+    "risk_off_calls": 32,
     "label_switches": {
       "BTC": 0,
       "ETH": 0
     },
     "mean_7d_return_signal": 0,
-    "mean_7d_return_always_on": -0.079525,
+    "mean_7d_return_always_on": -0.07693,
     "mean_7d_return_always_off": 0,
-    "x_vs_always_on": 0.079525,
+    "x_vs_always_on": 0.07693,
     "x_vs_always_off": 0,
     "pending_days": [
-      "2026-12-06",
       "2026-12-07",
       "2026-12-08",
       "2026-12-09",
       "2026-12-10",
       "2026-12-11",
-      "2026-12-12"
+      "2026-12-12",
+      "2026-12-13"
     ],
     "caveat": "7-day returns overlap and BTC and ETH move together; independent observations are far fewer than scored days. If the labels never switched, this cannot be told apart from a constant."
   },
-  "valid_until": "2026-12-15T16:56:40.785Z",
+  "valid_until": "2026-12-16T16:05:34.746Z",
   "hashes": {
     "spec": "6c862bfec9a427da83bd4cb1482e0a61f938e4c1fc54a07861ef36fb0a93b1c0",
     "script": "babc11e585bfdd9e54e64832540d36669c1a1641446fb3bb3b5947922c4f6f88",
