@@ -1,6 +1,6 @@
 ## VeriFlow scoring rule v2 — contract `<13115,0>`
 
-Run 2026-12-16T08:50:09.789Z, valid until 2026-12-17T10:50:09.789Z.
+Run 2026-12-16T21:25:13.848Z, valid until 2026-12-17T23:25:13.848Z.
 
 **Rule anchor:** verified — the scripts run here are byte-identical to the rule registered on-chain before the first commit, and the contract is the named deployment
 
@@ -68,4 +68,4 @@ No failures.
 | 2026-12-14 | BTC | `8497e6e62ef423db16b71977595bcf84d5f74569b0a7490f5507f0c7396909e4` | 2026-12-15T00:41:01.794Z | not yet |
 | 2026-12-14 | ETH | `89b35ff47fb4969d32937b3f140364b378e59321bb703f1ee1f907ffb1aba842` | 2026-12-15T00:41:07.794Z | not yet |
 
-Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/49757240490 · code at commit bf9860f08d73905f177909d414cb5c6ee0f51826
+Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/49908574947 · code at commit bf9860f08d73905f177909d414cb5c6ee0f51826
