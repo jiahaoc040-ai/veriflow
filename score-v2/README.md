@@ -1,6 +1,6 @@
 ## VeriFlow scoring rule v2 — contract `<13115,0>`
 
-Run 2026-12-22T01:01:44.822Z, valid until 2026-12-23T03:01:44.822Z.
+Run 2026-12-22T14:39:11.117Z, valid until 2026-12-23T16:39:11.117Z.
 
 **Rule anchor:** verified — the scripts run here are byte-identical to the rule registered on-chain before the first commit, and the contract is the named deployment
 
@@ -65,8 +65,8 @@ No failures.
 | 2026-12-12 | ETH | `10c36964c73b48e8569b2ac5da665c5b30bc491d0efec45853b7bf8fec356adb` | 2026-12-13T00:05:05.230Z | yes |
 | 2026-12-13 | BTC | `e029f1f2d4312a7ea0abb50c2c010f254505d573f6de08421c1cd74369c91c3a` | 2026-12-14T00:41:14.968Z | yes |
 | 2026-12-13 | ETH | `83c4f4c980e7240f2293f441506b6f1324350a2cad8d13677079b886e2b6ae7b` | 2026-12-14T00:41:20.968Z | yes |
-| 2026-12-14 | BTC | `8497e6e62ef423db16b71977595bcf84d5f74569b0a7490f5507f0c7396909e4` | 2026-12-15T00:41:01.794Z | not yet |
-| 2026-12-14 | ETH | `89b35ff47fb4969d32937b3f140364b378e59321bb703f1ee1f907ffb1aba842` | 2026-12-15T00:41:07.794Z | not yet |
+| 2026-12-14 | BTC | `8497e6e62ef423db16b71977595bcf84d5f74569b0a7490f5507f0c7396909e4` | 2026-12-15T00:41:01.794Z | yes |
+| 2026-12-14 | ETH | `89b35ff47fb4969d32937b3f140364b378e59321bb703f1ee1f907ffb1aba842` | 2026-12-15T00:41:07.794Z | yes |
 | 2026-12-15 | BTC | `33945446816a9ab2405d2609fe9a1284ea83a76904237bed790f58637dbc8baf` | 2026-12-16T00:41:07.013Z | not yet |
 | 2026-12-15 | ETH | `3ac7e3bff6919bdb221b9a680c16f22b423e6ae48caaae254d52e46c40462fe7` | 2026-12-16T00:41:13.013Z | not yet |
 | 2026-12-16 | BTC | `5156af6ae98550594f997ab100d491ba260fd4ac8a602f71da17ec2a9180d81c` | 2026-12-17T00:41:01.826Z | not yet |
@@ -80,4 +80,4 @@ No failures.
 | 2026-12-20 | BTC | `dd41f0b42ea8d6dfdebd2b618ff3d410a7b8f48f2854ad85900126d1f9c03d18` | 2026-12-21T00:11:27.927Z | not yet |
 | 2026-12-20 | ETH | `00a4ddc8eb80f0b41917fe86c7bda12c3dac0fc24ccd674338bd55c320e90fec` | 2026-12-21T00:11:35.927Z | not yet |
 
-Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/50940650169 · code at commit bf9860f08d73905f177909d414cb5c6ee0f51826
+Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/51084755945 · code at commit bf9860f08d73905f177909d414cb5c6ee0f51826
