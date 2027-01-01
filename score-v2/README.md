@@ -1,6 +1,6 @@
 ## VeriFlow scoring rule v2 — contract `<13115,0>`
 
-Run 2026-12-31T20:14:58.970Z, valid until 2027-01-01T22:14:58.970Z.
+Run 2027-01-01T07:40:29.452Z, valid until 2027-01-02T09:40:29.452Z.
 
 **Rule anchor:** verified — the scripts run here are byte-identical to the rule registered on-chain before the first commit, and the contract is the named deployment
 
@@ -8,12 +8,16 @@ Registered text: `veriflow:scoring:v2:13115:08e3b49e4e6d0a11f1d2af4c6754537d695c
 
 | | |
 |---|---|
-| Commit integrity 2026-11-21 → 2026-12-29 | 78 / 78 required slots committed |
-| Reveal integrity | 64 / 64 due calls revealed and matching Binance |
+| Commit integrity 2026-11-21 → 2026-12-30 | 78 / 80 required slots committed |
+| Reveal integrity | 64 / 66 due calls revealed and matching Binance |
 
-No failures.
+**Failures:**
+- 2026-12-23 BTC: exit candle closed but the call is not revealed
+- 2026-12-23 ETH: exit candle closed but the call is not revealed
+- 2026-12-30 BTC: no commit
+- 2026-12-30 ETH: no commit
 
-**Performance** (mean of overlapping 7-day returns (exit close / entry close − 1), not a daily return): 32 scored days · signal 0 · always on -0.024412 · always off 0 · x vs always on 0.024412 · 7-day returns overlap and BTC and ETH move together; independent observations are far fewer than scored days. If the labels never switched, this cannot be told apart from a constant.
+**Performance:** not published — blocked: 2026-12-23 BTC (exit candle closed but the call is not revealed), 2026-12-23 ETH (exit candle closed but the call is not revealed), 2026-12-30 BTC (no commit), 2026-12-30 ETH (no commit). Pending days (exit candle still open): 6.
 
 **The calls scored** (read from contract `<13115,0>` on a Concordium node; commitment = SHA-256 of the call text, revealed after 7 days):
 
@@ -97,5 +101,7 @@ No failures.
 | 2026-12-28 | ETH | `5596e9e58140e6db225206aebb65777725cdef4602c6f6a7cffae80cf60fa5f6` | 2026-12-29T01:51:53.262Z | not yet |
 | 2026-12-29 | BTC | `5961ccca476ed8880e2ba680246089785932a14b858dc5c9b5717c5bd3c1bfd5` | 2026-12-30T06:18:12.991Z | not yet |
 | 2026-12-29 | ETH | `6d8f36798ae47944774a2cd9cc7f1be7bd8b07a3ac8bccca9453bbd56c948f6a` | 2026-12-30T06:18:18.991Z | not yet |
+| 2026-12-30 | BTC | — (no commit) | | |
+| 2026-12-30 | ETH | — (no commit) | | |
 
-Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/53031597527 · code at commit bf9860f08d73905f177909d414cb5c6ee0f51826
+Run: https://github.com/jiahaoc040-ai/veriflow/actions/runs/53108189716 · code at commit bf9860f08d73905f177909d414cb5c6ee0f51826
